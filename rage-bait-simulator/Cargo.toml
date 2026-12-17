@@ -1,0 +1,5 @@
+[package]
+name = "rage-bait-simulator"
+version.workspace = true
+edition.workspace = true
+publish = false

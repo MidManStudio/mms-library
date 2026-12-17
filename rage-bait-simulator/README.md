@@ -1,7 +1,9 @@
 # Rage Bait Simulator
 
-Initial game package scaffold. Gameplay, engine dependencies, and platform
-targets will be added after the game requirements are defined.
+Rage Bait Simulator is a satirical action-obstacle simulator set in a
+sun-baked desert. Its initial design is captured in
+[the game brief](docs/design/game-brief.md); implementation and engine
+dependencies will be added system by system.
 
 ## Layout
 

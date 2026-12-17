@@ -2,8 +2,14 @@
 
 ## Overview
 
-Initial Rust package scaffold for the Rage Bait Simulator game. Gameplay systems
-and engine integrations will be documented here as they are implemented.
+Rust package for Rage Bait Simulator. The design brief is recorded in
+[design/game-brief.md](design/game-brief.md); implementation and engine
+integrations will be documented here as they are added.
+
+## Parts
+
+- [Game brief](design/game-brief.md) - premise, core loop, hazards, character
+  sculpting, camera shifts, and death/card-draft rules.
 
 ## Modules
 
@@ -12,7 +18,7 @@ and engine integrations will be documented here as they are implemented.
 **What it does:** Provides the initial executable entry point.
 
 **Decisions:**
-- Keep the initial entry point minimal until the game requirements are defined.
+- Keep the initial entry point minimal until implementation begins.
 
 ## CI and Workflows
 

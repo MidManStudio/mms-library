@@ -1,9 +1,9 @@
 # Rage Bait Simulator
 
 Rage Bait Simulator is a satirical action-obstacle simulator set in a
-sun-baked desert. Its initial design is captured in
-[the game brief](docs/design/game-brief.md); implementation and engine
-dependencies will be added system by system.
+sun-baked desert, with Android as the first target. Its initial design is
+captured in [the game brief](docs/design/game-brief.md); the current
+implementation is an early Raylib scene and Android-input spike.
 
 ## Layout
 
@@ -13,4 +13,6 @@ dependencies will be added system by system.
 - `docs/` — architecture, design, system, and build documentation for this game.
 - `tests/` — integration tests and shared test fixtures.
 
-Run the current scaffold with `cargo run -p rage-bait-simulator`.
+Run the desktop input spike with `cargo run -p rage-bait-simulator`. The
+Android debug APK is built manually from GitHub Actions; see
+[`docs/build/android.md`](docs/build/android.md).

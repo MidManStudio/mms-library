@@ -32,11 +32,19 @@ The default view is 3D isometric-like top-down. Specific triggers abruptly
 switch to first-person to disrupt spatial awareness, obscure behind-the-back
 or low-angle hazards, and amplify panic.
 
+## Android Controls
+
+The first target platform is Android. Player movement uses a virtual joystick
+for ground-bound 360-degree steering. Right-side swipe or drag controls camera
+look, and contextual buttons handle nearby actions.
+
 ## Character Sculpting and Animation
 
 Character sculpting is part of the game and has intentional limits. Extreme or
 poor proportions can affect hitboxes, balance, movement, snagging, and
 visibility, with first-person moments making some consequences more noticeable.
+Sculpting happens before a run; promises of re-customization during a run are
+political bait rather than a real feature.
 
 Use procedural, code-based jiggly animation rather than a traditional skeleton
 or rig. The reference is the `com.midmanstudio.allthingsjiggle` package from
@@ -56,4 +64,5 @@ the Unity runtime.
 Death changes or reshuffles world state so runs cannot rely on memorizing a
 fixed hazard pattern. On revival, present five cards: four stacking
 disadvantages and one correct answer. Bad picks accumulate across lives,
-compounding difficulty.
+compounding difficulty. Do not label the correct card plainly; political
+propaganda should bait the player into choosing the wrong cards.

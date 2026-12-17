@@ -25,7 +25,9 @@ same stable functionality.
 
 Repository-wide documentation and commenting rules are in
 [docs/DOCUMENTATION_AND_COMMENTING_GUIDELINES.md](docs/DOCUMENTATION_AND_COMMENTING_GUIDELINES.md).
+The [root docs index](docs/README.md) separates repository-wide guidance from
+game-specific documentation.
 
-GitHub Actions runs the workspace checks on pushes and pull requests. Platform
-builds such as Android APKs and WebAssembly are added per game when its target
-and packaging requirements are known.
+GitHub Actions runs the workspace checks on pushes, pull requests, and manual
+dispatch. Platform-specific workflows live in the relevant game's directory or
+in the root `.github/workflows/` folder and are documented by that game.

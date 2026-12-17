@@ -3,5 +3,5 @@
 // live in docs/rage-bait-simulator.md, section "main.rs"
 // ============================================================================
 fn main() {
-    println!("Rage Bait Simulator scaffold; gameplay is not implemented yet.");
+    rage_bait_simulator::run();
 }

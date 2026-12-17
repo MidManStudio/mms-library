@@ -1,0 +1,119 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    name: Build ARMv7 debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/mms-source"
+          curl --fail --silent --show-error --location \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "Accept: application/vnd.github+json" \
+            --output "$RUNNER_TEMP/source.tar.gz" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}"
+          tar -xzf "$RUNNER_TEMP/source.tar.gz" \
+            --strip-components=1 -C "$RUNNER_TEMP/mms-source"
+          cp -a "$RUNNER_TEMP/mms-source/." "$GITHUB_WORKSPACE/"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;34.0.0 platforms;android-34"
+
+      - name: Set up Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26d
+          link-to-sdk: true
+
+      - name: Install host build tools
+        run: sudo apt-get update && sudo apt-get install --yes cmake libclang-dev
+
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal \
+            --target armv7-linux-androideabi \
+            --component clippy --component rustfmt
+          rustup default stable
+
+      - name: Fetch Raylib source
+        run: |
+          mkdir -p build/android
+          git clone --depth 1 --branch 6.0 \
+            https://github.com/raysan5/raylib.git build/android/raylib
+
+      - name: Restore debug signing key
+        uses: actions/cache@v4
+        with:
+          path: build/android/debug.keystore
+          key: rage-bait-android-debug-keystore-v1
+
+      - name: Build and package APK
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          ANDROID_PLATFORM: "29"
+          RAYLIB_SOURCE_DIR: ${{ github.workspace }}/build/android/raylib
+          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi29-clang
+          CC_armv7_linux_androideabi: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi29-clang
+          AR_armv7_linux_androideabi: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
+          BINDGEN_EXTRA_CLANG_ARGS: --target=armv7a-linux-androideabi29 --sysroot=${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot -I${{ steps.setup-ndk.outputs.ndk-path }}/sources/android/native_app_glue
+        run: |
+          set -euo pipefail
+          cargo build --release --target armv7-linux-androideabi --lib
+
+          apk_dir=build/android/package
+          unsigned_apk=build/android/rage-bait-simulator-unsigned.apk
+          aligned_apk=build/android/rage-bait-simulator-aligned.apk
+          final_apk=build/android/rage-bait-simulator-armv7-debug.apk
+          mkdir -p "$apk_dir/lib/armeabi-v7a"
+          cp target/armv7-linux-androideabi/release/librage_bait_simulator.so \
+            "$apk_dir/lib/armeabi-v7a/librage_bait_simulator.so"
+
+          aapt package -f \
+            -M rage-bait-simulator/android/AndroidManifest.xml \
+            -I "$ANDROID_HOME/platforms/android-34/android.jar" \
+            -F "$unsigned_apk"
+          (cd "$apk_dir" && zip -q -r "$GITHUB_WORKSPACE/$unsigned_apk" lib)
+          zipalign -f -p 4 "$unsigned_apk" "$aligned_apk"
+
+          if [ ! -f build/android/debug.keystore ]; then
+            keytool -genkeypair -noprompt \
+              -keystore build/android/debug.keystore \
+              -alias ragebaitdebug \
+              -storepass android -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Rage Bait Simulator Debug,O=MidManStudio,C=US"
+          fi
+          apksigner sign \
+            --ks build/android/debug.keystore \
+            --ks-key-alias ragebaitdebug \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out "$final_apk" "$aligned_apk"
+          apksigner verify --verbose "$final_apk"
+          aapt dump badging "$final_apk"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rage-bait-simulator-armv7-debug-apk
+          path: build/android/rage-bait-simulator-armv7-debug.apk
+          if-no-files-found: error

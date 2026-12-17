@@ -2,4 +2,6 @@
 **/target/
 **/dist/
 **/build/
+!**/docs/build/
+!**/docs/build/**
 **/assets/generated/

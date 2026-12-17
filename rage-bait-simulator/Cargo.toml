@@ -3,3 +3,17 @@ name = "rage-bait-simulator"
 version.workspace = true
 edition.workspace = true
 publish = false
+
+[lib]
+name = "rage_bait_simulator"
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+sola-raylib = "=6.4.1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+sola-raylib = { version = "=6.4.1", features = ["nobuild"] }
+
+[build-dependencies]
+cc = "1.2"
+cmake = "0.1"

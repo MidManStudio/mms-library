@@ -22,6 +22,7 @@ integrations will be documented here as they are added.
 
 ## CI and Workflows
 
-- `.github/workflows/ci.yml` - checks Rust formatting, Clippy, and workspace tests.
+- `.github/workflows/ci.yml` - downloads the source archive for the repository's
+  SHA-256 object format, then checks Rust formatting, Clippy, and workspace tests.
 
 ## Fixes and Problems

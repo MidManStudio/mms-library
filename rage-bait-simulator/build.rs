@@ -68,6 +68,10 @@ fn build_android_raylib() {
     cc::Build::new()
         .file(native_glue.join("android_native_app_glue.c"))
         .include(&native_glue)
+        .define(
+            "ANativeActivity_onCreate",
+            "rage_bait_native_activity_on_create",
+        )
         .compile("android_native_app_glue");
 
     println!("cargo:rustc-link-search=native={}", lib_dir.display());

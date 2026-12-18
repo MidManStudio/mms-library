@@ -127,6 +127,25 @@ pub fn run() {
 }
 
 #[cfg(target_os = "android")]
+unsafe extern "C" {
+    fn rage_bait_native_activity_on_create(
+        activity: *mut std::ffi::c_void,
+        saved_state: *mut std::ffi::c_void,
+        saved_state_size: usize,
+    );
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub unsafe extern "C" fn ANativeActivity_onCreate(
+    activity: *mut std::ffi::c_void,
+    saved_state: *mut std::ffi::c_void,
+    saved_state_size: usize,
+) {
+    rage_bait_native_activity_on_create(activity, saved_state, saved_state_size);
+}
+
+#[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "C" fn main(
     _argc: std::ffi::c_int,

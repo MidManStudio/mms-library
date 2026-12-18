@@ -32,8 +32,10 @@ Raylib 6.0 directly with NDK CMake settings for API 29 and `armeabi-v7a`.
 Desktop builds use the binding's normal bundled build.
 
 The Android package compiles NDK `android_native_app_glue`, which starts
-Raylib's `android_main`. The Rust `cdylib` exports the C `main` entry point that
-Raylib invokes. Linker flags retain the NativeActivity entry point and wrap
+Raylib's `android_main`. The Rust `cdylib` exports the C `main` entry point
+that Raylib invokes. It also exports `ANativeActivity_onCreate`, forwarding
+Android's NativeActivity callback to the NDK glue. The workflow verifies this
+symbol in the shared library. Linker flags retain the callback and wrap
 `fopen` for Raylib's Android asset handling.
 
 ## Running the Build

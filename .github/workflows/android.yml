@@ -87,6 +87,9 @@ jobs:
           mkdir -p "$apk_dir/lib/armeabi-v7a"
           cp target/armv7-linux-androideabi/release/librage_bait_simulator.so \
             "$apk_dir/lib/armeabi-v7a/librage_bait_simulator.so"
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" \
+            --dyn-syms "$apk_dir/lib/armeabi-v7a/librage_bait_simulator.so" \
+            | grep -E 'GLOBAL.*ANativeActivity_onCreate'
 
           aapt package -f \
             -M rage-bait-simulator/android/AndroidManifest.xml \

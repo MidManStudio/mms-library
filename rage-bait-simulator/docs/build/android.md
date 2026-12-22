@@ -19,8 +19,11 @@ The Android build matches Tower of Babylon's configuration:
 This game uses Rust with Raylib, so Tower's C99 application build script is
 not reused. `.github/workflows/android.yml` downloads the repository source
 archive (the repository uses SHA-256 Git object IDs), installs the Android
-toolchain, builds Raylib and the Rust shared library, packages and signs the
-APK, then uploads it as `rage-bait-simulator-armv7-debug-apk`.
+toolchain, and runs `scripts/android_build.py`, which builds Raylib and the Rust
+shared library, then packages and signs the APK. The workflow uploads it as
+`rage-bait-simulator-armv7-debug-apk`. This game's build settings are in
+`android/build.toml`, and the shared build is described in
+[Android build](../../../docs/android-build.md).
 
 ## Raylib and NativeActivity
 
@@ -34,13 +37,14 @@ Desktop builds use the binding's normal bundled build.
 The Android package compiles NDK `android_native_app_glue`, which starts
 Raylib's `android_main`. The Rust `cdylib` exports the C `main` entry point
 that Raylib invokes. It also exports `ANativeActivity_onCreate`, forwarding
-Android's NativeActivity callback to the NDK glue. The workflow verifies this
+Android's NativeActivity callback to the NDK glue. The build script verifies this
 symbol in the shared library. Linker flags retain the callback and wrap
 `fopen` for Raylib's Android asset handling.
 
 ## Running the Build
 
-In the repository's Actions tab, select **Android APK** and choose **Run
+In the repository's Actions tab, select **Android APK**, pick
+`rage-bait-simulator` in the **Game to build** list, and choose **Run
 workflow**. The build uses a cached debug signing key so repeat APKs can update
 the same installed app. Download the artifact and install the APK on an
 `armeabi-v7a` Android device.

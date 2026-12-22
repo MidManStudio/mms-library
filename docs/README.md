@@ -8,6 +8,8 @@ details for an individual game in that game's own `docs/` directory.
 
 - [Documentation and commenting guidelines](DOCUMENTATION_AND_COMMENTING_GUIDELINES.md)
 - [Repository CI](repository-ci.md)
+- [Android build](android-build.md)
+- [Apply replacements](apply-replacements.md)
 
 The root ignore rules exclude generated `build/` output while preserving
 game-owned `docs/build/` documentation.

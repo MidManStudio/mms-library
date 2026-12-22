@@ -9,6 +9,8 @@ coupling game implementations.
 
 - [Rage Bait Simulator](rage-bait-simulator/README.md) — initial Rust game
   scaffold.
+- [Holll](holll/README.md) - two-player center-hole board game; the rules
+  engine comes first, rendering later.
 
 ## Repository commands
 

@@ -1,0 +1,10 @@
+package = "rage-bait-simulator"
+lib = "rage_bait_simulator"
+manifest = "rage-bait-simulator/android/AndroidManifest.xml"
+rust_target = "armv7-linux-androideabi"
+min_api = 29
+raylib_ref = "6.0"
+keystore = "build/android/debug.keystore"
+keystore_alias = "ragebaitdebug"
+keystore_cache_key = "rage-bait-android-debug-keystore-v1"
+keystore_dname = "CN=Rage Bait Simulator Debug,O=MidManStudio,C=US"

@@ -1,1 +1,23 @@
-@data(target_root ='.')
+
+@CONFIG(
+  version    -> "1.0.0"
+  debug_mode -> "off"
+)
+
+@QUICKFUNCS(
+  // Explicit filename -> exact path. Wins outright, no search performed.
+  ~target<object>(name, path) { return { name = name, path = path } }
+)
+
+@DATA(
+  // Repo root. Every nested member of the archive carries its own real path,
+  // so each one pins itself with no search and no ambiguity.
+  target_root = "."
+
+  // The flat root files use unique ROOT_ names so an override can never catch
+  // the nested files that share a basename (Cargo.toml, README.md).
+  overrides::
+    target("ROOT_Cargo.toml", "Cargo.toml")
+    target("ROOT_Cargo.lock", "Cargo.lock")
+    target("ROOT_README.md", "README.md")
+)

@@ -1,0 +1,13 @@
+// ============================================================================
+// NOTICE: Full documentation, design decisions, and fix history for this file
+// live in docs/holll/simulation.md, section "tests/integration/main.rs"
+// ============================================================================
+//! One test binary for the crate, split by area.
+
+mod board;
+mod controller;
+mod layout;
+mod menu;
+mod rules;
+mod state;
+mod support;

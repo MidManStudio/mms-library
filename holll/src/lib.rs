@@ -1,15 +1,15 @@
 // ============================================================================
 // NOTICE: Full documentation, design decisions, and fix history for this file
-// live in docs/holll.md, section "lib.rs"
+// live in docs/holll/app.md, section "src/lib.rs"
 // ============================================================================
-//! Rules engine for the center-hole board game. No rendering or input here.
+//! Holll: a two-player board game about getting pieces into a center hole.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
-mod action;
-mod board;
-mod game;
+pub mod app;
+mod input;
+mod rendering;
+pub mod simulation;
+pub mod ui;
 
-pub use action::{Action, Event, RuleError};
-pub use board::{Board, Coord, ParseError, Player, CENTER, GATES, HOLE, PIECES_PER_PLAYER, SIZE};
-pub use game::{Config, Game, Phase};
+pub use app::run;

@@ -2,7 +2,8 @@
 
 Keep all Holll documentation here.
 
-- [holll.md](holll.md) - crate overview, per-file notes, CI, and the
-  fixes log.
-- [design/rules.md](design/rules.md) - the current rule set and the open
-  questions about it.
+- [holll.md](holll.md) - crate overview and the list of parts.
+- [holll/](holll) - per-file notes and fixes, one page per part.
+- [design/rules.md](design/rules.md) - the current rule set and open questions.
+- [design/interface.md](design/interface.md) - how a match works on screen.
+- [build/android.md](build/android.md) - the Android target.

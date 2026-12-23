@@ -1,0 +1,135 @@
+// ============================================================================
+// NOTICE: Full documentation, design decisions, and fix history for this file
+// live in docs/holll/app.md, section "src/rendering/board.rs"
+// ============================================================================
+use sola_raylib::prelude::*;
+
+use super::convert::{point, rect};
+use super::{pieces, theme};
+use crate::simulation::board::{Coord, Player, GATES, HOLE, SIZE};
+use crate::ui::controller::{Controller, Highlights};
+use crate::ui::geometry::Point;
+use crate::ui::layout::Layout;
+
+pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, controller: &Controller, time: f64) {
+    let marks = controller.highlights();
+    let cell = layout.cell_size();
+
+    draw_surface(d, layout);
+    draw_cell_marks(d, layout, &marks);
+    draw_hole(d, layout);
+    for at in Coord::all() {
+        if let Some(player) = controller.game().board().get(at) {
+            pieces::draw(d, layout.cell_center(at), cell, player);
+        }
+    }
+    draw_move_marks(d, layout, &marks, time);
+}
+
+fn draw_surface(d: &mut RaylibDrawHandle<'_>, layout: &Layout) {
+    let board = layout.board();
+    let cell = layout.cell_size();
+    d.draw_rectangle_rec(rect(board), theme::BOARD);
+    for at in Coord::all() {
+        for (side, tint) in [(Player::O, theme::HOME_O), (Player::X, theme::HOME_X)] {
+            if at.is_home(side) {
+                d.draw_rectangle_rec(rect(layout.cell_rect(at)), tint);
+            }
+        }
+    }
+    let thick = (cell * 0.05).max(1.0);
+    for line in 0..=SIZE {
+        let offset = f32::from(line) * cell;
+        let top = Point {
+            x: board.x + offset,
+            y: board.y,
+        };
+        let bottom = Point {
+            y: board.bottom(),
+            ..top
+        };
+        let left = Point {
+            x: board.x,
+            y: board.y + offset,
+        };
+        let right = Point {
+            x: board.right(),
+            ..left
+        };
+        d.draw_line_ex(point(top), point(bottom), thick, theme::GRID);
+        d.draw_line_ex(point(left), point(right), thick, theme::GRID);
+    }
+}
+
+fn draw_cell_marks(d: &mut RaylibDrawHandle<'_>, layout: &Layout, marks: &Highlights) {
+    if let Some(at) = marks.selected {
+        d.draw_rectangle_rec(rect(layout.cell_rect(at)), theme::SELECTED_CELL);
+    }
+    for &at in &marks.returns {
+        d.draw_rectangle_rec(rect(layout.cell_rect(at)), theme::RETURN_CELL);
+    }
+}
+
+fn draw_hole(d: &mut RaylibDrawHandle<'_>, layout: &Layout) {
+    let cell = layout.cell_size();
+    let center = layout.cell_center(HOLE);
+    d.draw_circle_v(point(center), cell * 0.60, theme::HOLE_RIM);
+    d.draw_circle_v(point(center), cell * 0.52, theme::HOLE);
+    for gate in GATES {
+        let outer = layout.cell_center(gate);
+        let dot = Point {
+            x: center.x + (outer.x - center.x) * 0.74,
+            y: center.y + (outer.y - center.y) * 0.74,
+        };
+        d.draw_circle_v(point(dot), cell * 0.11, theme::GATE);
+    }
+}
+
+fn draw_move_marks(d: &mut RaylibDrawHandle<'_>, layout: &Layout, marks: &Highlights, time: f64) {
+    let cell = layout.cell_size();
+    for &at in &marks.steps {
+        d.draw_circle_v(point(layout.cell_center(at)), cell * 0.14, theme::STEP);
+    }
+    for &at in &marks.captures {
+        ring(
+            d,
+            layout.cell_center(at),
+            cell * 0.40,
+            cell * 0.09,
+            theme::CAPTURE,
+        );
+    }
+    for &at in &marks.returns {
+        ring(
+            d,
+            layout.cell_center(at),
+            cell * 0.28,
+            cell * 0.07,
+            theme::RETURN_RING,
+        );
+    }
+    if let Some(at) = marks.selected {
+        ring(
+            d,
+            layout.cell_center(at),
+            cell * 0.42,
+            cell * 0.09,
+            theme::SELECTED,
+        );
+    }
+    if marks.enter {
+        let pulse = ((time * 6.0).sin() as f32 + 1.0) / 2.0;
+        let radius = cell * (0.62 + 0.14 * pulse);
+        ring(
+            d,
+            layout.cell_center(HOLE),
+            radius,
+            cell * 0.10,
+            theme::SELECTED,
+        );
+    }
+}
+
+fn ring(d: &mut RaylibDrawHandle<'_>, at: Point, radius: f32, thick: f32, color: Color) {
+    d.draw_ring(point(at), radius - thick, radius, 0.0, 360.0, 48, color);
+}

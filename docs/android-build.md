@@ -88,8 +88,8 @@ tools. Run them with `python3 -m unittest discover -s scripts`.
 
 ### `<game>/android/build.toml`
 
-**What it does:** Holds one game's Android settings. Currently only
-`rage-bait-simulator/android/build.toml` exists.
+**What it does:** Holds one game's Android settings. `rage-bait-simulator` and
+`holll` each have one.
 
 ## CI and Workflows
 

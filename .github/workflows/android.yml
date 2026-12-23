@@ -10,6 +10,7 @@ on:
         default: rage-bait-simulator
         options:
           - rage-bait-simulator
+          - holll
 
 permissions:
   contents: read

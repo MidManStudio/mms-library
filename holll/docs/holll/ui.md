@@ -33,14 +33,15 @@ one screen size, and finds the cell under a point.
 
 ### `src/ui/setup.rs`
 
-**What it does:** The target chosen before a match, kept between 1 and 18. It
-starts at 10.
+**What it does:** The choices made before a match: the target (1 to 18, starting
+at 10), the rule set (`RuleSet`), and the stall limit.
 
 **Tests:** `tests/integration/menu.rs`
 
 ### `src/ui/notice.rs`
 
-**What it does:** Turns the last event or refusal into one sentence.
+**What it does:** Turns the last event or refusal into one sentence, and names
+gates by compass direction.
 
 **Tests:** `tests/integration/controller.rs`
 

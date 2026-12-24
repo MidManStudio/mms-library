@@ -40,6 +40,16 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, state: &AppState) {
         widgets::button(d, area, &label, fill);
     }
 
+    let setup = state.setup();
+    let rules = format!("Rules: {}", setup.rules().name());
+    widgets::button(d, layout.rules, &rules, theme::BUTTON);
+    let limit = match setup.quiet_limit() {
+        Some(moves) => format!("Stall limit: {moves}"),
+        None => "Stall limit: off".to_owned(),
+    };
+    widgets::button(d, layout.limit, &limit, theme::BUTTON);
+    heading(d, layout.summary, setup.rules().summary(), theme::MUTED);
+
     widgets::button(d, layout.start, "Flip coin and start", theme::BUTTON_ACTIVE);
 }
 

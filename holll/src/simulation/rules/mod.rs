@@ -13,6 +13,6 @@ mod returns;
 
 pub use action::{Action, Event, RuleError};
 pub use coin::coin_flip;
-pub use config::Config;
+pub use config::{Config, Gates, DEFAULT_QUIET_LIMIT};
 pub use contact::in_contact;
 pub use game::{Game, Phase};

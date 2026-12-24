@@ -11,3 +11,4 @@ mod menu;
 mod rules;
 mod state;
 mod support;
+mod variants;

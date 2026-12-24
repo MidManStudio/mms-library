@@ -7,6 +7,7 @@ use sola_raylib::prelude::*;
 use super::convert::{point, rect};
 use super::{pieces, theme};
 use crate::simulation::board::{Coord, Player, GATES, HOLE, SIZE};
+use crate::simulation::rules::{Game, Gates};
 use crate::ui::controller::{Controller, Highlights};
 use crate::ui::geometry::Point;
 use crate::ui::layout::Layout;
@@ -18,6 +19,7 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, controller: &Controll
     draw_surface(d, layout);
     draw_cell_marks(d, layout, &marks);
     draw_hole(d, layout);
+    draw_gates(d, layout, controller.game());
     for at in Coord::all() {
         if let Some(player) = controller.game().board().get(at) {
             pieces::draw(d, layout.cell_center(at), cell, player);
@@ -75,13 +77,42 @@ fn draw_hole(d: &mut RaylibDrawHandle<'_>, layout: &Layout) {
     let center = layout.cell_center(HOLE);
     d.draw_circle_v(point(center), cell * 0.60, theme::HOLE_RIM);
     d.draw_circle_v(point(center), cell * 0.52, theme::HOLE);
+}
+
+/// The marks around the hole that show which gates can be used.
+fn draw_gates(d: &mut RaylibDrawHandle<'_>, layout: &Layout, game: &Game) {
+    let cell = layout.cell_size();
+    let center = layout.cell_center(HOLE);
     for gate in GATES {
         let outer = layout.cell_center(gate);
         let dot = Point {
             x: center.x + (outer.x - center.x) * 0.74,
             y: center.y + (outer.y - center.y) * 0.74,
         };
-        d.draw_circle_v(point(dot), cell * 0.11, theme::GATE);
+        if game.open_gate().is_some() {
+            if game.open_gate() == Some(gate) {
+                d.draw_rectangle_lines_ex(
+                    rect(layout.cell_rect(gate)),
+                    cell * 0.10,
+                    theme::GATE_OPEN,
+                );
+                d.draw_line_ex(point(center), point(dot), cell * 0.22, theme::GATE_OPEN);
+                d.draw_circle_v(point(dot), cell * 0.17, theme::GATE_OPEN);
+            } else if game.next_gate() == Some(gate) {
+                ring(d, dot, cell * 0.17, cell * 0.06, theme::GATE_OPEN);
+            } else {
+                d.draw_circle_v(point(dot), cell * 0.09, theme::GATE_CLOSED);
+            }
+        } else if game.config().gates() == Gates::Far {
+            let side = if gate.is_far_gate(Player::O) {
+                Player::O
+            } else {
+                Player::X
+            };
+            d.draw_circle_v(point(dot), cell * 0.15, theme::player(side));
+        } else {
+            d.draw_circle_v(point(dot), cell * 0.11, theme::GATE);
+        }
     }
 }
 

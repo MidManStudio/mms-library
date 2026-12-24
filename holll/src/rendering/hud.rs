@@ -7,9 +7,10 @@ use sola_raylib::prelude::*;
 use super::{pieces, text, theme, widgets};
 use crate::app::state::Session;
 use crate::simulation::board::Player;
-use crate::simulation::rules::Phase;
+use crate::simulation::rules::{Game, Phase};
 use crate::ui::geometry::Point;
 use crate::ui::layout::Layout;
+use crate::ui::notice::gate_name;
 
 pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, session: &Session) {
     let controller = session.controller();
@@ -22,14 +23,21 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, session: &Session) {
     let (side, headline) = match game.phase() {
         Phase::Move => (game.current(), "to move"),
         Phase::Return => (game.current(), "places a piece"),
-        Phase::Over { winner } => (winner, "wins"),
+        Phase::Over {
+            winner: Some(winner),
+        } => (winner, "wins"),
+        Phase::Over { winner: None } => (game.current(), "Draw"),
     };
     let icon = Point {
         x: area.x + line * 0.7,
         y: y + line * 0.7,
     };
     pieces::draw(d, icon, line * 1.4, side);
-    let title = format!("{} {headline}", side.symbol());
+    let title = if game.phase() == (Phase::Over { winner: None }) {
+        headline.to_owned()
+    } else {
+        format!("{} {headline}", side.symbol())
+    };
     let title_size = text::fitted(d, &title, (line * 1.1) as i32, area.width - line * 1.8);
     d.draw_text(
         &title,
@@ -82,6 +90,7 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, session: &Session) {
         "Tap one of your pieces."
     };
     for (message, color) in [
+        (status_line(game), theme::GATE_OPEN),
         (controller.notice().text(), theme::TEXT),
         (hint.to_owned(), theme::MUTED),
     ] {
@@ -94,6 +103,27 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, session: &Session) {
     }
 
     draw_buttons(d, layout, session);
+}
+
+/// Gate, two-move turn and draw countdown, whichever apply.
+fn status_line(game: &Game) -> String {
+    let mut parts = Vec::new();
+    if matches!(game.phase(), Phase::Over { .. }) {
+        return String::new();
+    }
+    if let Some(open) = game.open_gate() {
+        parts.push(format!("Open gate: {}.", gate_name(open)));
+    }
+    if let Some(next) = game.next_gate() {
+        parts.push(format!("Next: {}.", gate_name(next)));
+    }
+    if let Some(left) = game.double_turn() {
+        parts.push(format!("Moves this turn: {left}."));
+    }
+    if let Some(left) = game.moves_until_called().filter(|&left| left <= 20) {
+        parts.push(format!("Called in {left} moves without a score."));
+    }
+    parts.join(" ")
 }
 
 fn draw_buttons(d: &mut RaylibDrawHandle<'_>, layout: &Layout, session: &Session) {

@@ -11,6 +11,8 @@ pub enum MenuAction {
     Increase,
     Set(u8),
     All,
+    NextRules,
+    NextLimit,
     Start,
 }
 
@@ -23,6 +25,10 @@ pub struct MenuLayout {
     pub value: Rect,
     pub plus: Rect,
     pub presets: [(Rect, MenuAction); 3],
+    pub rules: Rect,
+    pub limit: Rect,
+    /// One line describing the chosen rules.
+    pub summary: Rect,
     pub start: Rect,
 }
 
@@ -42,17 +48,20 @@ impl MenuLayout {
             )
         };
         MenuLayout {
-            title: block(0.0, 0.0, 1.0, 0.18),
-            subtitle: block(0.0, 0.20, 1.0, 0.08),
-            minus: block(0.0, 0.31, 0.28, 0.18),
-            value: block(0.30, 0.31, 0.40, 0.18),
-            plus: block(0.72, 0.31, 0.28, 0.18),
+            title: block(0.0, 0.0, 1.0, 0.15),
+            subtitle: block(0.0, 0.16, 1.0, 0.06),
+            minus: block(0.0, 0.24, 0.28, 0.14),
+            value: block(0.30, 0.24, 0.40, 0.14),
+            plus: block(0.72, 0.24, 0.28, 0.14),
             presets: [
-                (block(0.0, 0.54, 0.31, 0.14), MenuAction::Set(5)),
-                (block(0.345, 0.54, 0.31, 0.14), MenuAction::Set(10)),
-                (block(0.69, 0.54, 0.31, 0.14), MenuAction::All),
+                (block(0.0, 0.41, 0.31, 0.11), MenuAction::Set(5)),
+                (block(0.345, 0.41, 0.31, 0.11), MenuAction::Set(10)),
+                (block(0.69, 0.41, 0.31, 0.11), MenuAction::All),
             ],
-            start: block(0.15, 0.76, 0.70, 0.18),
+            rules: block(0.0, 0.57, 0.485, 0.11),
+            limit: block(0.515, 0.57, 0.485, 0.11),
+            summary: block(0.0, 0.70, 1.0, 0.05),
+            start: block(0.15, 0.79, 0.70, 0.17),
         }
     }
 
@@ -60,6 +69,8 @@ impl MenuLayout {
         let fixed = [
             (self.minus, MenuAction::Decrease),
             (self.plus, MenuAction::Increase),
+            (self.rules, MenuAction::NextRules),
+            (self.limit, MenuAction::NextLimit),
             (self.start, MenuAction::Start),
         ];
         fixed

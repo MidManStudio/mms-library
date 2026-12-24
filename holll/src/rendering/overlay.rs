@@ -12,24 +12,21 @@ use crate::ui::geometry::Point;
 use crate::ui::layout::Layout;
 
 /// The end-of-match panel over the board.
-pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, game: &Game, winner: Player) {
+pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, game: &Game, winner: Option<Player>) {
     let board = layout.board();
     let cell = layout.cell_size();
     d.draw_rectangle_rec(rect(board), theme::OVERLAY);
 
     let center = board.center();
-    let headline = format!("{} wins!", winner.symbol());
+    let (headline, color) = match winner {
+        Some(winner) => (format!("{} wins!", winner.symbol()), theme::player(winner)),
+        None => ("Draw".to_owned(), theme::TEXT),
+    };
     let above = Point {
         y: center.y - cell * 1.6,
         ..center
     };
-    text::centered(
-        d,
-        &headline,
-        above,
-        (cell * 1.5) as i32,
-        theme::player(winner),
-    );
+    text::centered(d, &headline, above, (cell * 1.5) as i32, color);
 
     let score = format!(
         "O {}   X {}",

@@ -106,6 +106,15 @@ impl Coord {
         GATES.contains(&self)
     }
 
+    /// True for the two gates on the side away from `player`'s start edge.
+    pub fn is_far_gate(self, player: Player) -> bool {
+        self.is_gate()
+            && match player {
+                Player::O => self.row > CENTER || self.col > CENTER,
+                Player::X => self.row < CENTER || self.col < CENTER,
+            }
+    }
+
     /// True on the outer ring of cells.
     pub fn is_ring(self) -> bool {
         self.row == 0 || self.row == LAST || self.col == 0 || self.col == LAST

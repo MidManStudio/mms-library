@@ -81,21 +81,24 @@ fn a_whole_race_can_be_played_by_pressing_the_screen() {
     }
     start_match(&mut app, O);
 
-    // O walks one piece from the top edge to the north gate while X steps
-    // a piece back and forth.
-    move_piece(&mut app, (0, 4), (1, 4));
-    move_piece(&mut app, (10, 1), (9, 1));
-    move_piece(&mut app, (1, 4), (2, 4));
-    move_piece(&mut app, (9, 1), (10, 1));
-    move_piece(&mut app, (2, 4), (3, 5));
-    move_piece(&mut app, (10, 1), (9, 1));
-    move_piece(&mut app, (3, 5), (4, 5));
-    move_piece(&mut app, (9, 1), (10, 1));
-    press_cell(&mut app, at(4, 5));
+    // O walks one piece from the left edge to the south gate, a far gate for
+    // O, while X steps a piece back and forth. X opens with two moves.
+    move_piece(&mut app, (6, 0), (6, 1));
+    move_piece(&mut app, (10, 2), (9, 2));
+    move_piece(&mut app, (9, 2), (10, 2));
+    move_piece(&mut app, (6, 1), (6, 2));
+    move_piece(&mut app, (10, 2), (9, 2));
+    move_piece(&mut app, (6, 2), (6, 3));
+    move_piece(&mut app, (9, 2), (10, 2));
+    move_piece(&mut app, (6, 3), (6, 4));
+    move_piece(&mut app, (10, 2), (9, 2));
+    move_piece(&mut app, (6, 4), (6, 5));
+    move_piece(&mut app, (9, 2), (10, 2));
+    press_cell(&mut app, at(6, 5));
     press_cell(&mut app, at(5, 5));
 
     let game = app.session().expect("still shown").controller().game();
-    assert_eq!(game.phase(), Phase::Over { winner: O });
+    assert_eq!(game.phase(), Phase::Over { winner: Some(O) });
     assert_eq!(game.scored(O), 1);
 
     let layout = Layout::new(SCREEN);

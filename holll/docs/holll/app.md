@@ -82,16 +82,22 @@ lines, red O, purple X, a green hole, and yellow gate marks.
 
 ### `src/rendering/board.rs`
 
-**What it does:** The grid, start edges, hole, pieces, and highlights.
+**What it does:** The grid, start edges, hole, gate marks, pieces, and
+highlights.
+
+**Decisions:** Far gates are marked in the color of the side that may use them.
+With one open gate, that gate is framed and joined to the hole, the next one is a
+hollow ring, and closed gates are grey.
 
 ### `src/rendering/hud.rs`
 
-**What it does:** The side panel: turn, score, messages, and the Menu and Pass
-buttons.
+**What it does:** The side panel: turn, score, open gate, two-move turn, stall
+countdown, messages, and the Menu and Pass buttons.
 
 ### `src/rendering/overlay.rs`
 
-**What it does:** The end of match panel with Rematch and Menu.
+**What it does:** The end of match panel with the winner or a draw, Rematch, and
+Menu.
 
 ### `src/rendering/menu.rs`
 

@@ -70,10 +70,14 @@ passes the clock, and tests pass fixed numbers.
 
 ### `src/simulation/rules/config.rs`
 
-**What it does:** `Config`, the match target.
+**What it does:** `Config` holds the match target, the gate rule (`Gates`),
+whether the second player opens with two moves, and the stall limit.
 
-**Decisions:** "All must go" is a target of 18, because only a side's own pieces
-score for it.
+**Decisions:**
+- "All must go" is a target of 18, because only a side's own pieces score for it.
+- `Config::race` gives the default rules. `classic` turns both fairness rules off.
+
+**Tests:** `tests/integration/variants.rs`
 
 ### `src/simulation/rules/contact.rs`
 
@@ -103,10 +107,19 @@ phase. It lists legal actions and applies one at a time.
 - After a capture the phase becomes `Return` and the turn passes to the owner of
   the captured piece. Placing it does not use a move.
 - A pass is only legal when no other action is.
+- The second player's first turn holds two moves. A capture ends the turn, so the
+  owner of the captured piece always moves next.
+- The open gate changes after every completed move, passes included. Placing a
+  captured piece is not a move.
+- `Game::seeded` draws the gates from the seed, offset so that they do not follow
+  the coin flip made from the same seed. `reseed` lets a computer player look
+  ahead on a copy without learning which gate opens next.
+- The stall limit counts completed moves since the last score. A capture on the
+  last counted move ends the match without placing the piece.
 - Legal actions are found by trying every step from every piece. That is cheap at
   this size and keeps one code path for checking and listing moves.
 
-**Tests:** `tests/integration/rules.rs`
+**Tests:** `tests/integration/rules.rs`, `tests/integration/variants.rs`
 
 ### `tests/integration/main.rs`
 
@@ -127,6 +140,11 @@ layout is compared with `tests/fixtures/start_board.txt`.
 **What it does:** Movement, captures, immunity, the return phase, hole entry,
 contact, winning, passing, and the coin.
 
+### `tests/integration/variants.rs`
+
+**What it does:** Far gates, the two-move turn, turning and random gates, and the
+stall limit.
+
 ## Fixes and Problems
 
 ### `src/simulation/board/text.rs`
@@ -134,7 +152,11 @@ contact, winning, passing, and the coin.
   tests caught it. The hole cell is now checked first and only `#` is accepted.
 
 ### `src/simulation/rules/game.rs`
-- Open: both sides can camp next to the gates so that nobody can enter. There is
-  no draw or turn limit yet.
+- The starter could reach the hole first too easily. Rule sets were added to
+  even this out. See `design/balance.md`.
+- Both sides could camp next to the gates for ever. The stall limit ends such a
+  match.
+- Open: with far gates, a strong enough defence still leads to many called
+  matches. This needs playtesting.
 - Open: early in a match the only free start cell is usually the one the captured
   piece left, so the owner has no real choice where to place it.

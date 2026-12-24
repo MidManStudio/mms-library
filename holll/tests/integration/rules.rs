@@ -253,10 +253,10 @@ fn reaching_the_target_wins_and_ends_the_match() {
             board
         },
         O,
-        Config::race(1).expect("valid target"),
+        Config::race(1).expect("valid target").classic(),
     );
     game.apply(Action::Enter { from: GATES[0] }).expect("legal");
-    assert_eq!(game.phase(), Phase::Over { winner: O });
+    assert_eq!(game.phase(), Phase::Over { winner: Some(O) });
     assert!(game.legal_actions().is_empty());
     assert_eq!(game.apply(Action::Pass), Err(RuleError::GameOver));
 }

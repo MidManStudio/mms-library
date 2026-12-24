@@ -117,7 +117,7 @@ impl AppState {
     fn start(&mut self, seed: u64) {
         let first = coin_flip(seed);
         self.session = Some(Session {
-            controller: Controller::new(Game::new(self.setup.config(), first)),
+            controller: Controller::new(Game::seeded(self.setup.config(), first, seed)),
             first,
             leave_armed: false,
         });

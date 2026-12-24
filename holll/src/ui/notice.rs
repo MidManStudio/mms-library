@@ -2,6 +2,7 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/holll/ui.md, section "src/ui/notice.rs"
 // ============================================================================
+use crate::simulation::board::{Coord, CENTER};
 use crate::simulation::rules::{Event, RuleError};
 
 /// The last thing worth telling the players.
@@ -34,6 +35,19 @@ impl Notice {
             }
             Notice::Rejected(error) => sentence(&error.to_string()),
         }
+    }
+}
+
+/// The compass name of a gate.
+pub fn gate_name(gate: Coord) -> &'static str {
+    if gate.row() < CENTER {
+        "north"
+    } else if gate.row() > CENTER {
+        "south"
+    } else if gate.col() > CENTER {
+        "east"
+    } else {
+        "west"
     }
 }
 

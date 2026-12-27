@@ -2,8 +2,10 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/holll/app.md, section "src/rendering/mod.rs"
 // ============================================================================
+
 //! Draws the app state. Nothing here changes it.
 
+mod arena;
 mod board;
 mod convert;
 mod hud;
@@ -22,6 +24,10 @@ use crate::simulation::rules::Phase;
 use crate::ui::layout::Layout;
 
 pub fn draw(d: &mut RaylibDrawHandle<'_>, state: &AppState, time: f64) {
+    if let Some(arena_state) = state.arena() {
+        arena::draw(d, state.size(), arena_state, time);
+        return;
+    }
     d.clear_background(theme::BACKGROUND);
     let Some(session) = state.session() else {
         match state.online() {

@@ -2,6 +2,8 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/holll/app.md, section "src/app/state.rs"
 // ============================================================================
+
+use super::arena::ArenaState;
 use super::online::Online;
 use crate::net::{Msg, Network, NoNetwork};
 use crate::simulation::board::Player;
@@ -65,12 +67,13 @@ impl Session {
     }
 }
 
-/// The whole app without a window: setup screen, lobby, or a match.
+/// The whole app without a window: setup screen, lobby, board match, or 3D arena.
 pub struct AppState {
     pub(super) size: Size,
     pub(super) setup: Setup,
     pub(super) session: Option<Session>,
     pub(super) online: Option<Online>,
+    pub(super) arena: Option<ArenaState>,
     pub(super) network: Box<dyn Network>,
 }
 
@@ -86,6 +89,7 @@ impl AppState {
             setup: Setup::default(),
             session: None,
             online: None,
+            arena: None,
             network,
         }
     }
@@ -112,13 +116,36 @@ impl AppState {
         self.online.as_ref()
     }
 
+    /// `None` when not in the 3D arena practice mode.
+    pub fn arena(&self) -> Option<&ArenaState> {
+        self.arena.as_ref()
+    }
+
+    pub fn arena_mut(&mut self) -> Option<&mut ArenaState> {
+        self.arena.as_mut()
+    }
+
+    pub fn enter_arena(&mut self, seed: u64) {
+        self.session = None;
+        self.online = None;
+        self.arena = Some(ArenaState::new(seed));
+    }
+
+    pub fn leave_arena(&mut self) {
+        self.arena = None;
+    }
+
     pub fn addresses(&self) -> Vec<String> {
         self.network.addresses()
     }
 
-    /// Handles one press. `seed` feeds the coin flip when a match starts.
+    /// Handles one press. `seed` feeds the coin flip or arena generation.
     pub fn press(&mut self, at: Point, seed: u64) {
-        if self.session.is_some() {
+        if let Some(arena) = self.arena.as_mut() {
+            if arena.press_ui(self.size, at) {
+                self.arena = None;
+            }
+        } else if self.session.is_some() {
             self.press_match(at, seed);
         } else if self.online.is_some() {
             self.press_lobby(at);
@@ -131,6 +158,7 @@ impl AppState {
         match MenuLayout::new(self.size).action_at(at) {
             Some(MenuAction::Start) => self.session = Some(Session::new(self.setup, seed, None)),
             Some(MenuAction::Online) => self.online = Some(Online::new()),
+            Some(MenuAction::Arena) => self.arena = Some(ArenaState::new(seed)),
             Some(action) => self.setup.apply(action),
             None => {}
         }

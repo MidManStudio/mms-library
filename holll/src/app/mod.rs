@@ -2,10 +2,12 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/holll/app.md, section "src/app/mod.rs"
 // ============================================================================
+
 //! Window, main loop, and platform entry points.
 
 #[cfg(target_os = "android")]
 mod android;
+pub mod arena;
 pub mod online;
 pub mod state;
 
@@ -13,6 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use sola_raylib::prelude::*;
 
+use crate::input::arena::{read_arena_input, TouchLookState};
 use crate::input::pointer::pressed_at;
 use crate::net::Service;
 use crate::rendering;
@@ -35,17 +38,64 @@ pub fn run() {
     rl.set_target_fps(60);
 
     let mut state = AppState::with_network(screen_size(&rl), Box::new(Service::new()));
+    let mut look_state = TouchLookState::default();
+
     while !rl.window_should_close() {
-        state.resize(screen_size(&rl));
-        if let Some(at) = pressed_at(&rl) {
-            state.press(at, clock_seed());
+        let size = screen_size(&rl);
+        state.resize(size);
+        let dt = rl.get_frame_time().clamp(0.0, 0.05);
+
+        let playing_arena = state.arena().is_some_and(arena::ArenaState::is_playing);
+        sync_cursor(&mut rl, playing_arena);
+
+        let mut leave_arena = false;
+        if state.arena().is_some() {
+            let frame = read_arena_input(&rl, size, playing_arena, &mut look_state);
+            if let Some(arena) = state.arena_mut() {
+                if frame.toggle_spellbook {
+                    arena.toggle_spellbook();
+                }
+                if frame.toggle_pause {
+                    arena.toggle_pause();
+                }
+                if frame.reset {
+                    arena.reset_duel();
+                }
+                if let Some(at) = frame.ui_press {
+                    leave_arena = arena.press_ui(size, at);
+                } else {
+                    arena.tick(frame.input, dt);
+                }
+            }
+        } else {
+            look_state.reset();
+            if let Some(at) = pressed_at(&rl) {
+                state.press(at, clock_seed());
+            }
         }
+        if leave_arena {
+            state.leave_arena();
+            sync_cursor(&mut rl, false);
+        }
+
         state.update(clock_seed());
         let time = rl.get_time();
         let mut drawing = rl.begin_drawing(&thread);
         rendering::draw(&mut drawing, &state, time);
     }
 }
+
+#[cfg(not(target_os = "android"))]
+fn sync_cursor(rl: &mut RaylibHandle, lock: bool) {
+    if lock && !rl.is_cursor_hidden() {
+        rl.disable_cursor();
+    } else if !lock && rl.is_cursor_hidden() {
+        rl.enable_cursor();
+    }
+}
+
+#[cfg(target_os = "android")]
+fn sync_cursor(_rl: &mut RaylibHandle, _lock: bool) {}
 
 fn screen_size(rl: &RaylibHandle) -> Size {
     Size {

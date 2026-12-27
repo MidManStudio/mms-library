@@ -4,9 +4,10 @@
 
 Holll is a two-player board game. Each side starts with 18 pieces on an L-shaped
 edge of an 11 by 11 board and tries to get its own pieces into the hole in the
-center. The crate holds the rules, the interface models, and a Raylib front end
-for desktop and Android. The rules are in [design/rules.md](design/rules.md) and
-the on-screen behavior is in [design/interface.md](design/interface.md).
+center. The crate holds the rules, the interface models, a 3D arena practice
+mode, and a Raylib front end for desktop and Android. The rules are in
+[design/rules.md](design/rules.md) and the on-screen behavior is in
+[design/interface.md](design/interface.md).
 
 The code is grouped by responsibility. `simulation` and `ui` use no Raylib
 types, so their behavior is covered by tests that need no window.
@@ -21,6 +22,8 @@ version, so the two differ on purpose.
 - [ui](holll/ui.md) - screen layout, setup, tap handling, and their tests.
 - [app](holll/app.md) - entry points, window loop, input, drawing, and Android.
 - [net](holll/net.md) - two-phone play on the local network.
+- [arena](holll/arena.md) - 3D arena practice mode, 16 spells, stat boost cards,
+  breakable covers, draft flow, touch controls, and tests.
 
 ## CI and Workflows
 

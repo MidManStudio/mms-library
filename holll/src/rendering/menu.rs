@@ -2,6 +2,7 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/holll/app.md, section "src/rendering/menu.rs"
 // ============================================================================
+
 use sola_raylib::prelude::*;
 
 use super::{text, theme, widgets};
@@ -10,7 +11,7 @@ use crate::simulation::board::PIECES_PER_PLAYER;
 use crate::ui::geometry::Rect;
 use crate::ui::menu::{MenuAction, MenuLayout};
 
-/// The setup screen: pick the target, then flip the coin.
+/// The setup screen: pick the target, then flip the coin or enter the 3D arena.
 pub fn draw(d: &mut RaylibDrawHandle<'_>, state: &AppState) {
     let layout = MenuLayout::new(state.size());
     let target = state.setup().target();
@@ -52,6 +53,12 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, state: &AppState) {
 
     widgets::button(d, layout.start, "Play on one phone", theme::BUTTON_ACTIVE);
     widgets::button(d, layout.online, "Play on two phones", theme::BUTTON_ACTIVE);
+    widgets::button(
+        d,
+        layout.arena,
+        "3D Arena Practice (16 Spells & Boosts)",
+        theme::BUTTON,
+    );
 }
 
 fn heading(d: &mut RaylibDrawHandle<'_>, area: Rect, label: &str, color: Color) {

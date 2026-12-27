@@ -111,9 +111,13 @@ fn stepping_onto_an_enemy_captures_it() {
 }
 
 #[test]
-fn a_piece_on_its_own_start_edge_cannot_be_captured() {
+fn a_piece_against_any_edge_cannot_be_captured() {
     let mut game = position(&[(1, 9, O), (0, 10, X)], O);
     assert_eq!(game.apply(step((1, 9), (0, 10))), Err(RuleError::Immune));
+
+    // The top edge is O's own start edge, but an X piece there is safe too.
+    let mut far_side = position(&[(1, 3, O), (0, 3, X)], O);
+    assert_eq!(far_side.apply(step((1, 3), (0, 3))), Err(RuleError::Immune));
 }
 
 #[test]

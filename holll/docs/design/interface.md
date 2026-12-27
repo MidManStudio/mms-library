@@ -20,6 +20,17 @@ place it back, then takes their turn.
 
 **Pass** only lights up when there is no legal move. **Menu** needs two taps.
 
+## The way in
+
+Each gate the player to move can use has a pulsing frame and an arrow pointing
+through it into the hole.
+
+## Two phones
+
+Both phones join the same Wi-Fi or hotspot. One taps **Play on two phones** then
+**Host a game**, and its settings are used. The other taps **Join a game** and
+picks the host from the list or types its address. The host plays O.
+
 ## Screen
 
 A wide window puts the panel beside the board. A tall one, such as a phone held

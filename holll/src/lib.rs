@@ -8,6 +8,7 @@
 
 pub mod app;
 mod input;
+pub mod net;
 mod rendering;
 pub mod simulation;
 pub mod ui;

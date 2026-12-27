@@ -20,6 +20,7 @@ version, so the two differ on purpose.
 - [simulation](holll/simulation.md) - the board, the rules, and their tests.
 - [ui](holll/ui.md) - screen layout, setup, tap handling, and their tests.
 - [app](holll/app.md) - entry points, window loop, input, drawing, and Android.
+- [net](holll/net.md) - two-phone play on the local network.
 
 ## CI and Workflows
 

@@ -64,7 +64,7 @@ fn a_refused_move_keeps_the_piece_selected_and_says_why() {
     assert_eq!(controller.highlights().selected, Some(at(1, 9)));
     assert_eq!(
         controller.notice().text(),
-        "A piece on its own start edge cannot be captured."
+        "A piece against an edge cannot be captured."
     );
     controller.tap(Tap::Cell(at(1, 9)));
     assert_eq!(controller.notice(), Notice::Quiet);

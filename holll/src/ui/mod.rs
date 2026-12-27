@@ -7,6 +7,7 @@
 pub mod controller;
 pub mod geometry;
 pub mod layout;
+pub mod lobby;
 pub mod menu;
 pub mod notice;
 pub mod setup;

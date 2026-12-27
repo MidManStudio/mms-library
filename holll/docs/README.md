@@ -7,4 +7,5 @@ Keep all Holll documentation here.
 - [design/rules.md](design/rules.md) - the current rule set and open questions.
 - [design/interface.md](design/interface.md) - how a match works on screen.
 - [design/balance.md](design/balance.md) - how the rule sets were compared.
+- [handover/holll-handover.json](handover/holll-handover.json) - state of the work and next steps.
 - [build/android.md](build/android.md) - the Android target.

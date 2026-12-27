@@ -42,6 +42,7 @@ pub struct Controller {
     game: Game,
     selected: Option<Coord>,
     notice: Notice,
+    last_action: Option<Action>,
 }
 
 impl Controller {
@@ -50,6 +51,7 @@ impl Controller {
             game,
             selected: None,
             notice: Notice::Quiet,
+            last_action: None,
         }
     }
 
@@ -59,6 +61,16 @@ impl Controller {
 
     pub fn notice(&self) -> Notice {
         self.notice
+    }
+
+    /// The last action that changed the game, for sending to the other phone.
+    pub fn last_action(&self) -> Option<Action> {
+        self.last_action
+    }
+
+    /// Applies an action chosen on the other phone.
+    pub fn apply_remote(&mut self, action: Action) -> Outcome {
+        self.apply(action)
     }
 
     /// True when the current player has no move and must pass.
@@ -139,6 +151,7 @@ impl Controller {
         match self.game.apply(action) {
             Ok(event) => {
                 self.selected = None;
+                self.last_action = Some(action);
                 self.notice = Notice::Event(event);
                 Outcome::Applied(event)
             }

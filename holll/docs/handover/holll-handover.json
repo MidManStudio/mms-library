@@ -1,0 +1,82 @@
+{
+  "project": "Holll",
+  "updated": "2026-12-27",
+  "repo": "https://github.com/MidManStudio/mms-library",
+  "crate_path": "holll",
+  "repo_access": "The repo returned 404 to the assistant from about 2026-12-20. Later work is built on the last pulled copy plus the delivered bundles, so check for changes before applying.",
+  "game": {
+    "board": "11x11 cells, hole in the center, four gates N E S W, 18 pieces per side on L shaped start edges",
+    "moves": "one piece, one step in 8 directions, capture by stepping on an enemy, captured piece returns to its start edge",
+    "contact": "an enemy next to a piece blocks its entry into the hole",
+    "edge_rule": "a piece on any outer ring cell cannot be captured",
+    "match": "coin flip picks the starter, race to 1..18 sunk pieces, stall limit 120, 60 or off",
+    "rule_sets": ["Far gates (default, second player opens with two moves)", "Turning gate", "Random gate", "Classic"]
+  },
+  "layout": {
+    "src/simulation": "rules engine, no raylib",
+    "src/ui": "screen layout and tap handling, no raylib",
+    "src/app": "setup, lobby, match state, window loop, Android entry",
+    "src/net": "mid-net over QUIC, LAN discovery, messages",
+    "src/rendering": "raylib drawing",
+    "tests/integration": "one test binary, 68 tests",
+    "docs": "holll.md index, holll/<part>.md per file notes, design/, build/, handover/"
+  },
+  "multiplayer": {
+    "scope": "two phones on the same Wi-Fi or hotspot",
+    "model": "both run the same engine, only actions are sent, host picks settings and seed, host plays O",
+    "ports": { "discovery_udp": 47810, "game_udp_quic": 47811 },
+    "security": "self signed certificate, not verified by the guest, private networks only"
+  },
+  "dependencies": {
+    "sola-raylib": "=6.4.1",
+    "mid_engine_rev": "6fae858f1d7385c0c84d6494275f2124a54d2d04",
+    "mid_engine_crates": ["mid-net", "mid-net-wire", "mid-net-transport-quinn (ring)"],
+    "other": ["web-transport-quinn 0.11 (ring)", "tokio", "rcgen", "rustls-pki-types", "url", "if-addrs"]
+  },
+  "delivery": {
+    "bundle": "holll-game-replacements.tar.gz, uploaded to .mdix/replacements/",
+    "manifest": ".mdix/replacements/replacements.mdix (already in the repo, overrides ROOT_ files)",
+    "root_files_in_bundle": { "ROOT_Cargo.lock": "Cargo.lock" },
+    "workflows": "delivered as standalone files, never inside the bundle",
+    "apply": "Actions > Apply replacements (dry run first)",
+    "android": "Actions > Android APK > game holll"
+  },
+  "conventions": {
+    "docs": "follow docs/DOCUMENTATION_AND_COMMENTING_GUIDELINES.md and mid-engine docs/RUST_AND_CRATE_GUIDELINES.md, NOTICE header in every source file, no em dashes",
+    "mid_engine": "re-clone fresh before working, it changes often"
+  },
+  "verified": [
+    "fmt, clippy with warnings denied, and tests on Rust 1.97",
+    "two app instances playing over real QUIC on one machine",
+    "lobby and board screens on a virtual display"
+  ],
+  "not_verified": [
+    "Android build with the new networking dependencies (ring, mid-net, if-addrs)",
+    "two real phones, including broadcast discovery"
+  ],
+  "next": [
+    "Playtest two phones over Wi-Fi and hotspot",
+    "3D arena practice mode: restore docs/handover/arena-wip, add tests, 3D camera, touch controls, landscape",
+    "Card draft before a duel: pick 1 of 3 three times (base spell, secondary magic, random boost) with a countdown and auto pick",
+    "Duel flow: a capture attempt starts a duel in the arena",
+    "Duel netcode: host authoritative with client prediction on the fixed tick movement",
+    "Spells and boosts"
+  ],
+  "arena_movement_wanted": "fast movement shooter feel with magic: slide, very long jumps, wall bounce, vault; floating platforms over an abyss (user sketch)",
+  "open_questions": [
+    "What happens when the defender wins a duel? Suggested: the attacker goes back to its start edge",
+    "Edge rule was read as any outer ring cell",
+    "Third card pick was read as three random boost cards, choose one"
+  ],
+  "known_issues": [
+    "mid-net-transport-quinn: QuinnTransport Drop panics outside a Tokio runtime. Holll works around it; fix upstream by storing the runtime handle and entering it in Drop",
+    "A phone that sleeps or switches apps for about 10 seconds drops the match, no rejoin"
+  ],
+  "safe_to_delete": [
+    "holll/src/action.rs",
+    "holll/src/board.rs",
+    "holll/src/game.rs",
+    "holll/tests/board_tests.rs",
+    "holll/tests/rules_tests.rs"
+  ]
+}

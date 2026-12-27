@@ -9,6 +9,8 @@
     package="com.midmanstudio.holll"
     android:versionCode="1"
     android:versionName="0.0.1">
+    <!-- Needed for two-phone play on the local network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-sdk
         android:minSdkVersion="29"
         android:targetSdkVersion="34" />

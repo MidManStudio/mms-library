@@ -7,7 +7,7 @@ use sola_raylib::prelude::*;
 use super::convert::{point, rect};
 use super::{pieces, theme};
 use crate::simulation::board::{Coord, Player, GATES, HOLE, SIZE};
-use crate::simulation::rules::{Game, Gates};
+use crate::simulation::rules::{Game, Gates, Phase};
 use crate::ui::controller::{Controller, Highlights};
 use crate::ui::geometry::Point;
 use crate::ui::layout::Layout;
@@ -26,6 +26,46 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, controller: &Controll
         }
     }
     draw_move_marks(d, layout, &marks, time);
+    draw_way_in(d, layout, controller.game(), time);
+}
+
+/// A pulsing frame on each gate that leads in right now, with an arrow pointing
+/// through it into the hole.
+fn draw_way_in(d: &mut RaylibDrawHandle<'_>, layout: &Layout, game: &Game, time: f64) {
+    if matches!(game.phase(), Phase::Over { .. }) {
+        return;
+    }
+    let cell = layout.cell_size();
+    let center = layout.cell_center(HOLE);
+    let color = if game.open_gate().is_some() {
+        theme::GATE_OPEN
+    } else {
+        theme::player(game.current())
+    };
+    let pulse = ((time * 5.0).sin() as f32 + 1.0) / 2.0;
+    for gate in game.entry_gates() {
+        let at = layout.cell_center(gate);
+        // One cell long, from the gate toward the hole.
+        let (dx, dy) = ((center.x - at.x) / cell, (center.y - at.y) / cell);
+        d.draw_rectangle_lines_ex(
+            rect(layout.cell_rect(gate)),
+            cell * (0.07 + 0.05 * pulse),
+            color,
+        );
+        let back = cell * (0.62 + 0.18 * pulse);
+        let tip = Point {
+            x: at.x - dx * back,
+            y: at.y - dy * back,
+        };
+        for side in [-1.0, 1.0] {
+            let wing = Point {
+                x: tip.x - dx * cell * 0.36 - dy * cell * 0.36 * side,
+                y: tip.y - dy * cell * 0.36 + dx * cell * 0.36 * side,
+            };
+            d.draw_line_ex(point(wing), point(tip), cell * 0.18, color);
+        }
+        d.draw_circle_v(point(tip), cell * 0.09, color);
+    }
 }
 
 fn draw_surface(d: &mut RaylibDrawHandle<'_>, layout: &Layout) {

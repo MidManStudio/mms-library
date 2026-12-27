@@ -7,6 +7,12 @@ use crate::simulation::board::PIECES_PER_PLAYER;
 use crate::simulation::rules::{Config, Gates, DEFAULT_QUIET_LIMIT};
 
 const DEFAULT_TARGET: u8 = 10;
+const ALL_RULES: [RuleSet; 4] = [
+    RuleSet::FarGates,
+    RuleSet::TurningGate,
+    RuleSet::RandomGate,
+    RuleSet::Classic,
+];
 const QUIET_LIMITS: [Option<u16>; 3] = [Some(DEFAULT_QUIET_LIMIT), Some(60), None];
 
 /// The rule sets offered on the setup screen.
@@ -95,7 +101,26 @@ impl Setup {
         QUIET_LIMITS[self.limit]
     }
 
-    /// Changes one choice. `Start` changes nothing here.
+    /// The choices as small numbers, for sending to the other phone.
+    pub fn to_wire(&self) -> (u8, u8, u8) {
+        let rules = ALL_RULES.iter().position(|&r| r == self.rules).unwrap_or(0);
+        (self.target, rules as u8, self.limit as u8)
+    }
+
+    /// `None` when the numbers name no choice this version knows.
+    pub fn from_wire(target: u8, rules: u8, limit: u8) -> Option<Setup> {
+        let limit = usize::from(limit);
+        if !(1..=PIECES_PER_PLAYER).contains(&target) || limit >= QUIET_LIMITS.len() {
+            return None;
+        }
+        Some(Setup {
+            target,
+            rules: *ALL_RULES.get(usize::from(rules))?,
+            limit,
+        })
+    }
+
+    /// Changes one choice. `Start` and `Online` change nothing here.
     pub fn apply(&mut self, action: MenuAction) {
         let wanted = match action {
             MenuAction::Decrease => self.target.saturating_sub(1),
@@ -110,7 +135,7 @@ impl Setup {
                 self.limit = (self.limit + 1) % QUIET_LIMITS.len();
                 self.target
             }
-            MenuAction::Start => self.target,
+            MenuAction::Start | MenuAction::Online => self.target,
         };
         self.target = wanted.clamp(1, PIECES_PER_PLAYER);
     }

@@ -76,8 +76,15 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, session: &Session) {
     }
 
     let marks = controller.highlights();
+    if let Some(side) = session.side() {
+        let you = format!("You are {}.", side.symbol());
+        d.draw_text(&you, area.x as i32, y as i32, size, theme::player(side));
+        y += line * 1.2;
+    }
     let hint = if matches!(game.phase(), Phase::Over { .. }) {
         ""
+    } else if !session.my_turn() {
+        "Waiting for the other player."
     } else if controller.can_pass() {
         "No moves. Tap Pass."
     } else if game.phase() == Phase::Return {
@@ -133,7 +140,7 @@ fn draw_buttons(d: &mut RaylibDrawHandle<'_>, layout: &Layout, session: &Session
         ("Menu", theme::BUTTON)
     };
     widgets::button(d, layout.menu_button(), label, fill);
-    let pass_fill = if session.controller().can_pass() {
+    let pass_fill = if session.my_turn() && session.controller().can_pass() {
         theme::BUTTON_ACTIVE
     } else {
         theme::BUTTON_OFF

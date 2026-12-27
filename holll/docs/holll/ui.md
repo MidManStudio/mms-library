@@ -73,6 +73,13 @@ including very small ones.
 **What it does:** Selection, moving, refusals, capture placement, hole entry, and
 passing.
 
+### `src/ui/lobby.rs`
+
+**What it does:** The stages of the lobby and the buttons of each screen,
+including a number pad for typing the host's address.
+
+**Tests:** `tests/integration/online.rs`
+
 ## Fixes and Problems
 
 None yet.

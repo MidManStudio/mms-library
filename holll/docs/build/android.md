@@ -16,4 +16,4 @@ The build settings are in `android/build.toml` and the shared script is describe
 in [Android build](../../../docs/android-build.md). Holll has its own debug
 signing key, separate from other games.
 
-The APK has not been built or run on a device yet.
+The manifest asks for the `INTERNET` permission, which two-phone play needs.

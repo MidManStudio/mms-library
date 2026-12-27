@@ -133,6 +133,17 @@ impl Game {
             .map(|limit| limit.saturating_sub(self.quiet))
     }
 
+    /// The gates the current player may enter from now, pieces and contact aside.
+    pub fn entry_gates(&self) -> Vec<Coord> {
+        let far_only = self.config.gates() == Gates::Far;
+        let open = self.open_gate();
+        GATES
+            .into_iter()
+            .filter(|gate| !far_only || gate.is_far_gate(self.current))
+            .filter(|&gate| open.is_none_or(|only| only == gate))
+            .collect()
+    }
+
     /// Cells where the pending captured piece may be placed. Empty outside `Phase::Return`.
     pub fn return_options(&self) -> Vec<Coord> {
         match self.phase {
@@ -200,7 +211,7 @@ impl Game {
         match self.board.get(to) {
             None => Ok(StepKind::Move),
             Some(owner) if owner == me => Err(RuleError::Occupied),
-            Some(enemy) if to.is_home(enemy) => Err(RuleError::Immune),
+            Some(_) if to.is_ring() => Err(RuleError::Immune),
             Some(enemy) => Ok(StepKind::Capture(enemy)),
         }
     }

@@ -13,6 +13,17 @@ crate-type = ["cdylib", "rlib"]
 name = "integration"
 path = "tests/integration/main.rs"
 
+[dependencies]
+mid-net = { git = "https://github.com/Mid-D-Man/mid-engine", rev = "6fae858f1d7385c0c84d6494275f2124a54d2d04" }
+mid-net-wire = { git = "https://github.com/Mid-D-Man/mid-engine", rev = "6fae858f1d7385c0c84d6494275f2124a54d2d04" }
+mid-net-transport-quinn = { git = "https://github.com/Mid-D-Man/mid-engine", rev = "6fae858f1d7385c0c84d6494275f2124a54d2d04", default-features = false, features = ["ring"] }
+web-transport-quinn = { version = "0.11", default-features = false, features = ["ring"] }
+tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "sync"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+rustls-pki-types = "1"
+url = "2"
+if-addrs = "0.13"
+
 [target.'cfg(not(target_os = "android"))'.dependencies]
 sola-raylib = "=6.4.1"
 

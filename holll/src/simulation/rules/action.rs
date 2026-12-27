@@ -71,7 +71,7 @@ impl fmt::Display for RuleError {
             RuleError::NotAdjacent => "a piece moves one step at a time",
             RuleError::HoleStep => "the hole can only be entered straight in from a gate",
             RuleError::Occupied => "one of your own pieces is in the way",
-            RuleError::Immune => "a piece on its own start edge cannot be captured",
+            RuleError::Immune => "a piece against an edge cannot be captured",
             RuleError::NotAGate => "only a piece on a gate can enter the hole",
             RuleError::WrongGate => "your side only enters from its two far gates",
             RuleError::ClosedGate => "that gate is closed right now",

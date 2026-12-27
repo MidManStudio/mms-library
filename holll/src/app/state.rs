@@ -2,9 +2,11 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/holll/app.md, section "src/app/state.rs"
 // ============================================================================
+use super::online::Online;
+use crate::net::{Msg, Network, NoNetwork};
 use crate::simulation::board::Player;
 use crate::simulation::rules::{coin_flip, Game, Phase};
-use crate::ui::controller::{Controller, Tap};
+use crate::ui::controller::{Controller, Outcome, Tap};
 use crate::ui::geometry::{Point, Size};
 use crate::ui::layout::Layout;
 use crate::ui::menu::{MenuAction, MenuLayout};
@@ -13,12 +15,26 @@ use crate::ui::setup::Setup;
 /// One match in progress.
 #[derive(Clone, Debug)]
 pub struct Session {
-    controller: Controller,
-    first: Player,
-    leave_armed: bool,
+    pub(super) controller: Controller,
+    pub(super) first: Player,
+    pub(super) leave_armed: bool,
+    /// The side this phone plays online. `None` when both share the screen.
+    pub(super) side: Option<Player>,
+    pub(super) asked_again: bool,
 }
 
 impl Session {
+    pub(super) fn new(setup: Setup, seed: u64, side: Option<Player>) -> Session {
+        let first = coin_flip(seed);
+        Session {
+            controller: Controller::new(Game::seeded(setup.config(), first, seed)),
+            first,
+            leave_armed: false,
+            side,
+            asked_again: false,
+        }
+    }
+
     pub fn controller(&self) -> &Controller {
         &self.controller
     }
@@ -32,22 +48,45 @@ impl Session {
     pub fn leave_armed(&self) -> bool {
         self.leave_armed
     }
+
+    pub fn side(&self) -> Option<Player> {
+        self.side
+    }
+
+    /// This phone asked for a rematch and waits for the host.
+    pub fn asked_again(&self) -> bool {
+        self.asked_again
+    }
+
+    /// False online while the other player is to act.
+    pub fn my_turn(&self) -> bool {
+        self.side
+            .is_none_or(|side| side == self.controller.game().current())
+    }
 }
 
-/// The whole app without a window: the setup screen or a match.
-#[derive(Clone, Debug)]
+/// The whole app without a window: setup screen, lobby, or a match.
 pub struct AppState {
-    size: Size,
-    setup: Setup,
-    session: Option<Session>,
+    pub(super) size: Size,
+    pub(super) setup: Setup,
+    pub(super) session: Option<Session>,
+    pub(super) online: Option<Online>,
+    pub(super) network: Box<dyn Network>,
 }
 
 impl AppState {
+    /// An app that cannot reach other phones.
     pub fn new(size: Size) -> AppState {
+        AppState::with_network(size, Box::new(NoNetwork))
+    }
+
+    pub fn with_network(size: Size, network: Box<dyn Network>) -> AppState {
         AppState {
             size,
             setup: Setup::default(),
             session: None,
+            online: None,
+            network,
         }
     }
 
@@ -63,15 +102,26 @@ impl AppState {
         self.setup
     }
 
-    /// `None` while the setup screen is showing.
+    /// `None` while no match is showing.
     pub fn session(&self) -> Option<&Session> {
         self.session.as_ref()
+    }
+
+    /// `None` when not playing or arranging an online match.
+    pub fn online(&self) -> Option<&Online> {
+        self.online.as_ref()
+    }
+
+    pub fn addresses(&self) -> Vec<String> {
+        self.network.addresses()
     }
 
     /// Handles one press. `seed` feeds the coin flip when a match starts.
     pub fn press(&mut self, at: Point, seed: u64) {
         if self.session.is_some() {
             self.press_match(at, seed);
+        } else if self.online.is_some() {
+            self.press_lobby(at);
         } else {
             self.press_setup(at, seed);
         }
@@ -79,7 +129,8 @@ impl AppState {
 
     fn press_setup(&mut self, at: Point, seed: u64) {
         match MenuLayout::new(self.size).action_at(at) {
-            Some(MenuAction::Start) => self.start(seed),
+            Some(MenuAction::Start) => self.session = Some(Session::new(self.setup, seed, None)),
+            Some(MenuAction::Online) => self.online = Some(Online::new()),
             Some(action) => self.setup.apply(action),
             None => {}
         }
@@ -92,34 +143,57 @@ impl AppState {
         };
         if matches!(session.controller.game().phase(), Phase::Over { .. }) {
             if layout.rematch_button().contains(at) {
-                self.start(seed);
+                self.rematch(seed);
             } else if layout.overlay_menu_button().contains(at) {
-                self.session = None;
+                self.leave_match();
             }
             return;
         }
         if layout.menu_button().contains(at) {
             if session.leave_armed {
-                self.session = None;
+                self.leave_match();
             } else {
                 session.leave_armed = true;
             }
             return;
         }
         session.leave_armed = false;
-        if layout.pass_button().contains(at) {
-            session.controller.tap(Tap::Pass);
+        if !session.my_turn() {
+            return;
+        }
+        let outcome = if layout.pass_button().contains(at) {
+            session.controller.tap(Tap::Pass)
         } else if let Some(cell) = layout.cell_at(at) {
-            session.controller.tap(Tap::Cell(cell));
+            session.controller.tap(Tap::Cell(cell))
+        } else {
+            return;
+        };
+        let applied = matches!(outcome, Outcome::Applied(_));
+        if let (true, Some(action)) = (applied, session.controller.last_action()) {
+            if let Some(online) = self.online.as_mut() {
+                let seq = online.take_seq();
+                self.network.send(Msg::Move { seq, action });
+            }
         }
     }
 
-    fn start(&mut self, seed: u64) {
-        let first = coin_flip(seed);
-        self.session = Some(Session {
-            controller: Controller::new(Game::seeded(self.setup.config(), first, seed)),
-            first,
-            leave_armed: false,
-        });
+    fn rematch(&mut self, seed: u64) {
+        match self.online.as_ref().map(Online::hosting) {
+            None => self.session = Some(Session::new(self.setup, seed, None)),
+            Some(true) => self.host_match(seed),
+            Some(false) => {
+                self.network.send(Msg::Again);
+                if let Some(session) = self.session.as_mut() {
+                    session.asked_again = true;
+                }
+            }
+        }
+    }
+
+    fn leave_match(&mut self) {
+        self.session = None;
+        if self.online.take().is_some() {
+            self.network.leave();
+        }
     }
 }

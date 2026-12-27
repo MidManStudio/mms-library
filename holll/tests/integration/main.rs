@@ -8,6 +8,7 @@ mod board;
 mod controller;
 mod layout;
 mod menu;
+mod online;
 mod rules;
 mod state;
 mod support;

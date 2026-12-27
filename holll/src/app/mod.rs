@@ -6,6 +6,7 @@
 
 #[cfg(target_os = "android")]
 mod android;
+pub mod online;
 pub mod state;
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -13,6 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sola_raylib::prelude::*;
 
 use crate::input::pointer::pressed_at;
+use crate::net::Service;
 use crate::rendering;
 use crate::ui::geometry::Size;
 use state::AppState;
@@ -32,12 +34,13 @@ pub fn run() {
         .build();
     rl.set_target_fps(60);
 
-    let mut state = AppState::new(screen_size(&rl));
+    let mut state = AppState::with_network(screen_size(&rl), Box::new(Service::new()));
     while !rl.window_should_close() {
         state.resize(screen_size(&rl));
         if let Some(at) = pressed_at(&rl) {
             state.press(at, clock_seed());
         }
+        state.update(clock_seed());
         let time = rl.get_time();
         let mut drawing = rl.begin_drawing(&thread);
         rendering::draw(&mut drawing, &state, time);

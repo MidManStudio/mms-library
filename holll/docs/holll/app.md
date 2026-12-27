@@ -112,6 +112,20 @@ Menu.
 **What it does:** Plays a whole match by pressing screen positions, and covers
 the setup screen and leaving a match.
 
+### `src/app/online.rs`
+
+**What it does:** The lobby and the online match. The host plays O and the guest
+plays X.
+
+**Decisions:** An action from the other phone is accepted only in order and only
+on that player's turn. Anything else ends the match as out of step.
+
+**Tests:** `tests/integration/online.rs`
+
+### `src/rendering/lobby.rs`
+
+**What it does:** Draws the host, join, and waiting screens.
+
 ## Fixes and Problems
 
 ### `src/rendering/hud.rs`

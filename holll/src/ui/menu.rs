@@ -14,6 +14,7 @@ pub enum MenuAction {
     NextRules,
     NextLimit,
     Start,
+    Online,
 }
 
 /// Rectangles of the setup screen for one screen size.
@@ -30,6 +31,7 @@ pub struct MenuLayout {
     /// One line describing the chosen rules.
     pub summary: Rect,
     pub start: Rect,
+    pub online: Rect,
 }
 
 impl MenuLayout {
@@ -61,7 +63,8 @@ impl MenuLayout {
             rules: block(0.0, 0.57, 0.485, 0.11),
             limit: block(0.515, 0.57, 0.485, 0.11),
             summary: block(0.0, 0.70, 1.0, 0.05),
-            start: block(0.15, 0.79, 0.70, 0.17),
+            start: block(0.0, 0.79, 0.485, 0.17),
+            online: block(0.515, 0.79, 0.485, 0.17),
         }
     }
 
@@ -72,6 +75,7 @@ impl MenuLayout {
             (self.rules, MenuAction::NextRules),
             (self.limit, MenuAction::NextLimit),
             (self.start, MenuAction::Start),
+            (self.online, MenuAction::Online),
         ];
         fixed
             .into_iter()

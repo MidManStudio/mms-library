@@ -37,7 +37,7 @@ entering the hole, and it lets the enemy capture it.
 ## Capture
 
 - Stepping onto an enemy piece captures it. The capturing piece takes the cell.
-- A piece standing on its own start edge cannot be captured.
+- A piece standing against any edge of the board cannot be captured.
 - The owner places the captured piece on an empty cell of their start edge before
   their own move.
 - If enemy pieces fill the last free start cells, the outer ring is used.

@@ -21,5 +21,8 @@ Other ideas that moved the figure little: protecting pieces that stand next to a
 friend, needing two pieces to capture, protecting the piece that just moved, and
 needing a friend beside a piece to enter.
 
+The rule that a piece against any edge cannot be captured was added after these
+runs.
+
 These are shallow players and small samples (16 to 200 matches), so the figures
 show a direction and not a measurement of how people play.

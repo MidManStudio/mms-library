@@ -50,7 +50,8 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, state: &AppState) {
     widgets::button(d, layout.limit, &limit, theme::BUTTON);
     heading(d, layout.summary, setup.rules().summary(), theme::MUTED);
 
-    widgets::button(d, layout.start, "Flip coin and start", theme::BUTTON_ACTIVE);
+    widgets::button(d, layout.start, "Play on one phone", theme::BUTTON_ACTIVE);
+    widgets::button(d, layout.online, "Play on two phones", theme::BUTTON_ACTIVE);
 }
 
 fn heading(d: &mut RaylibDrawHandle<'_>, area: Rect, label: &str, color: Color) {

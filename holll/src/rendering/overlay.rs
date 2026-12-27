@@ -6,13 +6,19 @@ use sola_raylib::prelude::*;
 
 use super::convert::rect;
 use super::{text, theme, widgets};
+use crate::app::state::Session;
 use crate::simulation::board::Player;
-use crate::simulation::rules::Game;
 use crate::ui::geometry::Point;
 use crate::ui::layout::Layout;
 
 /// The end-of-match panel over the board.
-pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, game: &Game, winner: Option<Player>) {
+pub fn draw(
+    d: &mut RaylibDrawHandle<'_>,
+    layout: &Layout,
+    session: &Session,
+    winner: Option<Player>,
+) {
+    let game = session.controller().game();
     let board = layout.board();
     let cell = layout.cell_size();
     d.draw_rectangle_rec(rect(board), theme::OVERLAY);
@@ -39,6 +45,11 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, layout: &Layout, game: &Game, winner: 
     };
     text::centered(d, &score, middle, (cell * 0.7) as i32, theme::TEXT);
 
-    widgets::button(d, layout.rematch_button(), "Rematch", theme::BUTTON_ACTIVE);
+    let again = if session.asked_again() {
+        "Asked host"
+    } else {
+        "Rematch"
+    };
+    widgets::button(d, layout.rematch_button(), again, theme::BUTTON_ACTIVE);
     widgets::button(d, layout.overlay_menu_button(), "Menu", theme::BUTTON);
 }

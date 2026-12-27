@@ -3,8 +3,8 @@
 // live in docs/holll/arena.md, section "src/simulation/arena/cards.rs"
 // ============================================================================
 
-//! Stat boost cards (`+5, +10, +25, +50, +100` across Health, Speed, Damage,
-//! Jump, Mana) and the 3-round pre-duel card draft with auto-pick timer.
+//! Stat boost cards (`+5`, `+10`, `+25`, `+50`, `+100`) and the three-round
+//! pre-duel hidden card draft with horizontal flip reveal.
 
 use super::runner::RunnerModifiers;
 use super::spells::{SpellId, PRIMARY_SPELLS, SECONDARY_SPELLS};
@@ -12,15 +12,8 @@ use super::tuning::{BASE_HEALTH, BASE_MANA};
 
 pub const BOOST_TIERS: [u16; 5] = [5, 10, 25, 50, 100];
 pub const DRAFT_SECONDS: f32 = 10.0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum StatKind {
-    Health,
-    Speed,
-    Damage,
-    Jump,
-    Mana,
-}
+pub const FLIP_SECONDS: f32 = 0.34;
+pub const REVEAL_HOLD_SECONDS: f32 = 1.15;
 
 pub const ALL_STATS: [StatKind; 5] = [
     StatKind::Health,
@@ -29,6 +22,15 @@ pub const ALL_STATS: [StatKind; 5] = [
     StatKind::Jump,
     StatKind::Mana,
 ];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatKind {
+    Health,
+    Speed,
+    Damage,
+    Jump,
+    Mana,
+}
 
 impl StatKind {
     pub const fn label(self) -> &'static str {
@@ -154,13 +156,18 @@ pub enum DraftCard {
     Boost(StatCard),
 }
 
-/// Three-round pre-duel card draft: base spell, secondary magic, boost card.
+/// Three-round pre-duel hidden card draft: base spell, secondary magic, boost.
 #[derive(Clone, Debug)]
 pub struct DraftState {
     seed: u64,
     round: DraftRound,
     choices: [DraftCard; 3],
     timer: f32,
+    revealed: Option<usize>,
+    flip_progress: f32,
+    reveal_hold: f32,
+    picked_primary: Option<SpellId>,
+    picked_secondary: Option<SpellId>,
     pub primary: SpellId,
     pub secondary: SpellId,
     pub boost: Option<StatCard>,
@@ -175,6 +182,11 @@ impl DraftState {
             round: DraftRound::BaseSpell,
             choices,
             timer: DRAFT_SECONDS,
+            revealed: None,
+            flip_progress: 0.0,
+            reveal_hold: 0.0,
+            picked_primary: None,
+            picked_secondary: None,
             primary: SpellId::Fireball,
             secondary: SpellId::RingOfIce,
             boost: None,
@@ -197,52 +209,133 @@ impl DraftState {
         self.round == DraftRound::Done
     }
 
-    /// Advances the countdown timer; auto-picks the first card at zero.
+    /// Index (`0..=2`) of the card currently flipping or revealed, if any.
+    pub fn revealed(&self) -> Option<usize> {
+        self.revealed
+    }
+
+    /// Flip animation progress in `0.0..=1.0` (`0.5` is edge-on).
+    pub fn flip_progress(&self) -> f32 {
+        self.flip_progress
+    }
+
+    pub fn is_revealing(&self) -> bool {
+        self.revealed.is_some()
+    }
+
+    pub fn picked_primary(&self) -> Option<SpellId> {
+        self.picked_primary
+    }
+
+    pub fn picked_secondary(&self) -> Option<SpellId> {
+        self.picked_secondary
+    }
+
+    pub fn picked_boost(&self) -> Option<StatCard> {
+        self.boost
+    }
+
+    /// Advances the countdown timer or reveal flip animation.
+    /// Returns true when a card is auto-picked or the round advances.
     pub fn tick(&mut self, dt: f32) -> bool {
         if self.round == DraftRound::Done {
             return false;
         }
-        self.timer -= dt;
+        let step = dt.max(0.0);
+        if self.revealed.is_some() {
+            self.flip_progress = (self.flip_progress + step / FLIP_SECONDS).min(1.0);
+            self.reveal_hold -= step;
+            if self.reveal_hold <= 0.0 {
+                self.advance();
+                return true;
+            }
+            return false;
+        }
+        self.timer -= step;
         if self.timer <= 0.0 {
-            self.pick(0);
-            true
+            let pick_idx = (next_u64(&mut self.seed) as usize) % 3;
+            self.pick(pick_idx)
         } else {
             false
         }
     }
 
-    /// Picks one of the three shown cards (`0..=2`) and advances the round.
+    /// Picks one of the three face-down cards (`0..=2`) and starts flipping it.
+    /// If a card is already revealed, tapping advances straight to the next round.
     pub fn pick(&mut self, index: usize) -> bool {
-        if self.round == DraftRound::Done || index >= 3 {
+        if self.round == DraftRound::Done {
+            return false;
+        }
+        if self.revealed.is_some() {
+            self.advance();
+            return true;
+        }
+        if index >= 3 {
             return false;
         }
         let card = self.choices[index];
         match (self.round, card) {
             (DraftRound::BaseSpell, DraftCard::Spell(spell)) => {
                 self.primary = spell;
+                self.picked_primary = Some(spell);
+            }
+            (DraftRound::SecondarySpell, DraftCard::Spell(spell)) => {
+                self.secondary = spell;
+                self.picked_secondary = Some(spell);
+            }
+            (DraftRound::BoostCard, DraftCard::Boost(stat)) => {
+                self.boost = Some(stat);
+            }
+            _ => return false,
+        }
+        self.revealed = Some(index);
+        self.flip_progress = 0.0;
+        self.reveal_hold = REVEAL_HOLD_SECONDS;
+        self.timer = 0.0;
+        true
+    }
+
+    /// Moves from a revealed card to the next hidden draft round (or Done).
+    pub fn advance(&mut self) {
+        if self.revealed.is_none() || self.round == DraftRound::Done {
+            return;
+        }
+        self.revealed = None;
+        self.flip_progress = 0.0;
+        self.reveal_hold = 0.0;
+        match self.round {
+            DraftRound::BaseSpell => {
                 self.round = DraftRound::SecondarySpell;
                 self.choices = deal_secondary(&mut self.seed);
                 self.timer = DRAFT_SECONDS;
             }
-            (DraftRound::SecondarySpell, DraftCard::Spell(spell)) => {
-                self.secondary = spell;
+            DraftRound::SecondarySpell => {
                 self.round = DraftRound::BoostCard;
                 self.choices = deal_boosts(&mut self.seed);
                 self.timer = DRAFT_SECONDS;
             }
-            (DraftRound::BoostCard, DraftCard::Boost(stat)) => {
-                self.boost = Some(stat);
+            DraftRound::BoostCard => {
                 self.round = DraftRound::Done;
                 self.timer = 0.0;
             }
-            _ => return false,
+            DraftRound::Done => {}
         }
-        true
     }
 
-    /// Completes any remaining draft rounds with default/current choices.
+    /// Completes any remaining draft rounds immediately without flip holds.
     pub fn finish_immediately(&mut self) {
-        self.round = DraftRound::Done;
+        while self.round != DraftRound::Done {
+            if self.revealed.is_some() {
+                self.advance();
+            } else {
+                let idx = (next_u64(&mut self.seed) as usize) % 3;
+                if self.pick(idx) {
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+        }
         self.timer = 0.0;
     }
 }

@@ -3,8 +3,9 @@
 // live in docs/holll/arena.md, section "src/app/arena.rs"
 // ============================================================================
 
-//! State machine for a board-triggered capture duel: 3-pick card draft, 3D
-//! arena play, pause, and result handoff back to the board.
+//! State machine for a board-triggered capture duel: hidden 3-pick card
+//! draft with flip reveal, 3D arena play, pause, and result handoff back to
+//! the board.
 
 use crate::simulation::arena::cards::DraftState;
 use crate::simulation::arena::duel::{ArenaDuel, DuelInput, DuelOutcome};
@@ -102,11 +103,9 @@ impl ArenaState {
         };
     }
 
-    /// Completes any remaining draft rounds by auto-picking card 0.
+    /// Completes any remaining draft rounds immediately and enters the duel.
     pub fn auto_pick_remaining(&mut self) {
-        while !self.draft.is_done() {
-            let _ = self.draft.pick(0);
-        }
+        self.draft.finish_immediately();
         self.start_duel_from_draft();
     }
 
@@ -117,6 +116,11 @@ impl ArenaState {
                 let layout = DraftLayout::new(screen);
                 if layout.skip_btn.contains(at) {
                     self.auto_pick_remaining();
+                } else if self.draft.is_revealing() {
+                    self.draft.advance();
+                    if self.draft.is_done() {
+                        self.start_duel_from_draft();
+                    }
                 } else if let Some(idx) = layout.card_at(at) {
                     self.draft.pick(idx);
                     if self.draft.is_done() {

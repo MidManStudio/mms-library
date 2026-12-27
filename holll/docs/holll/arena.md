@@ -137,3 +137,20 @@ draft -> duel win -> board capture and `Phase::Return`), and defender-win flow
   opens on a capture attempt as documented.
 - Online two-phone capture duels remain direct board captures until
   host-authoritative duel netcode is built.
+
+## v1.0.2 Fixes (Samsung Galaxy A13 Device Feedback)
+
+1. **High-Precision GLES2 Shader & Zero Z-Fighting (`src/rendering/arena.rs`, `src/app/mod.rs`)**:
+   - Follows `tower-of-babylon/docs/phone-rendering.md`: loads a copy of raylib's default ES 2.0 shader with `precision highp float;` in the vertex shader (and fragment shader under `GL_FRAGMENT_PRECISION_HIGH`) on Android. Fixes 16-bit vertex rounding tearing thin geometry at 10-40 m on Mali GPUs.
+   - Removes the coplanar `draw_grid(20, 5.0)` at `y = 0`, inflates solid block wireframes by `6 cm`, offsets dual-sided cover cracks by `5 cm`, lifts ground rings to `14 cm`, adds raised non-overlapping runway stripes (`+5 cm`) on `Grid`/`Platform` slabs for unmistakable speed perception, and draws translucent glass platforms and FX after all opaque geometry.
+2. **Full-Game Landscape Orientation (`android/AndroidManifest.xml`, `src/ui/arena.rs`)**:
+   - Switches `android:screenOrientation` from `portrait` to `sensorLandscape`.
+   - Tightens `DraftLayout` and `ArenaHudLayout` proportions for wide short viewports (`800x360`, `1600x720`, `1100x720`).
+3. **Hidden Face-Down Card Draft with Flip Animation (`src/simulation/arena/cards.rs`, `src/app/arena.rs`, `src/rendering/arena.rs`)**:
+   - All 3 cards start face-down (`?` mystery backs with round-colored border and inner frame).
+   - Picking a card triggers a `0.34 s` horizontal flip animation and holds the revealed face for `1.15 s` (or tap again to advance immediately). Timeout auto-picks a hidden card and flips it open before advancing.
+   - Displays a compact picked-card loadout strip (`1: ... | 2: ... | 3: ...`).
+4. **Persistent Multi-Touch Movement (`src/input/arena.rs`, `src/rendering/arena.rs`)**:
+   - Gates desktop mouse events off whenever `touch_count > 0`, preventing Android touch-to-mouse emulation from hijacking firing when dragging the joystick.
+   - Tracks `move_touch_id` and `look_touch_id` across frames via `get_touch_point_id` so thumbs keep steering past the circle edge and move + look + shoot work simultaneously.
+   - Draws a live movable thumb knob with directional chevrons and a live `SPD` HUD readout.

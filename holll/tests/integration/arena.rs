@@ -7,7 +7,7 @@ use holll::app::arena::ArenaPhase;
 use holll::app::state::AppState;
 use holll::simulation::arena::cards::{
     DraftCard, DraftRound, DraftState, StatBonuses, StatCard, StatKind, BOOST_TIERS,
-    DRAFT_SECONDS,
+    DRAFT_SECONDS, FLIP_SECONDS, REVEAL_HOLD_SECONDS,
 };
 use holll::simulation::arena::duel::{ArenaDuel, DuelInput, DuelOutcome, SimEvent};
 use holll::simulation::arena::spells::{
@@ -251,20 +251,36 @@ fn stat_boost_tiers_stack_and_derive_bonuses() {
 }
 
 #[test]
-fn three_round_draft_advances_and_auto_picks_on_timeout() {
+fn three_round_hidden_draft_flips_and_advances_on_timeout() {
     let mut draft = DraftState::new(12345);
     assert_eq!(draft.round(), DraftRound::BaseSpell);
+    assert!(draft.revealed().is_none());
     assert!(matches!(draft.choices()[0], DraftCard::Spell(_)));
 
+    // Timeout auto-picks a hidden card and flips it open first.
     assert!(draft.tick(DRAFT_SECONDS + 0.1));
+    assert!(draft.is_revealing());
+    assert_eq!(draft.round(), DraftRound::BaseSpell);
+
+    // Flip animation progresses smoothly, then hold finishes and advances.
+    let _ = draft.tick(FLIP_SECONDS + 0.01);
+    assert!((draft.flip_progress() - 1.0).abs() < 1e-4);
+    assert!(draft.tick(REVEAL_HOLD_SECONDS + 0.1));
     assert_eq!(draft.round(), DraftRound::SecondarySpell);
+    assert!(draft.revealed().is_none());
     assert!(matches!(draft.choices()[1], DraftCard::Spell(_)));
 
+    // Tapping a card flips it; tapping again advances immediately.
+    assert!(draft.pick(1));
+    assert_eq!(draft.revealed(), Some(1));
+    assert!(draft.is_revealing());
     assert!(draft.pick(1));
     assert_eq!(draft.round(), DraftRound::BoostCard);
     assert!(matches!(draft.choices()[2], DraftCard::Boost(_)));
 
     assert!(draft.pick(2));
+    assert_eq!(draft.revealed(), Some(2));
+    draft.advance();
     assert!(draft.is_done());
     assert!(draft.boost.is_some());
 }
@@ -321,12 +337,19 @@ fn capture_attempt_triggers_three_pick_draft_then_duel_win_captures_piece() {
     assert_eq!(board.get(from), Some(Player::O));
     assert_eq!(board.get(to), Some(Player::X));
 
-    // Pick all 3 cards (base spell, utility magic, stat boost).
+    // Pick all 3 hidden cards: first tap flips to reveal, second tap advances.
     let draft_layout = DraftLayout::new(screen);
+    app.press(draft_layout.cards[0].center(), 0);
+    assert!(app.arena().is_some_and(|a| a.draft.is_revealing()));
+    assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Draft));
     app.press(draft_layout.cards[0].center(), 0);
     assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Draft));
     app.press(draft_layout.cards[1].center(), 0);
+    assert!(app.arena().is_some_and(|a| a.draft.is_revealing()));
+    app.press(draft_layout.cards[1].center(), 0);
     assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Draft));
+    app.press(draft_layout.cards[2].center(), 0);
+    assert!(app.arena().is_some_and(|a| a.draft.is_revealing()));
     app.press(draft_layout.cards[2].center(), 0);
     assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Playing));
 
@@ -380,4 +403,36 @@ fn losing_capture_duel_returns_attacker_to_start_edge() {
     assert_eq!(game.current(), Player::X);
     assert_eq!(game.board().get(from), None);
     assert_eq!(game.board().get(to), Some(Player::X));
+}
+
+#[test]
+fn arena_layouts_fit_landscape_phone_viewports() {
+    for screen in [
+        Size {
+            width: 800.0,
+            height: 360.0,
+        },
+        Size {
+            width: 1600.0,
+            height: 720.0,
+        },
+        Size {
+            width: 1100.0,
+            height: 720.0,
+        },
+    ] {
+        let draft = DraftLayout::new(screen);
+        for card in draft.cards {
+            assert!(card.x >= 0.0 && card.right() <= screen.width);
+            assert!(card.y >= 0.0 && card.bottom() < draft.skip_btn.y);
+        }
+        assert!(draft.skip_btn.bottom() <= screen.height);
+
+        let hud = ArenaHudLayout::new(screen);
+        assert!(hud.move_pad.x >= 0.0 && hud.move_pad.bottom() <= screen.height);
+        assert!(
+            hud.primary_btn.right() <= screen.width && hud.primary_btn.bottom() <= screen.height
+        );
+        assert!(hud.pause_btn.y >= 0.0 && hud.cancel_btn.right() <= screen.width);
+    }
 }

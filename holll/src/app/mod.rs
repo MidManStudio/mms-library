@@ -3,7 +3,7 @@
 // live in docs/holll/app.md, section "src/app/mod.rs"
 // ============================================================================
 
-//! Window, main loop, and platform entry points.
+//! Window setup, input loop, networking tick, and rendering dispatch.
 
 #[cfg(target_os = "android")]
 mod android;
@@ -38,6 +38,7 @@ pub fn run() {
         .build();
     rl.set_target_fps(60);
 
+    let mut arena_shader = rendering::load_highp_shader(&mut rl, &thread);
     let mut state = AppState::with_network(screen_size(&rl), Box::new(Service::new()));
     let mut look_state = TouchLookState::default();
 
@@ -45,7 +46,6 @@ pub fn run() {
         let size = screen_size(&rl);
         state.resize(size);
         let dt = rl.get_frame_time().clamp(0.0, 0.05);
-
         let playing_arena = state.arena().is_some_and(arena::ArenaState::is_playing);
         sync_cursor(&mut rl, playing_arena);
 
@@ -68,6 +68,7 @@ pub fn run() {
                 state.press(at, clock_seed());
             }
         }
+
         if arena_action != ArenaAction::Stay {
             state.apply_arena_action(arena_action);
             sync_cursor(&mut rl, false);
@@ -76,7 +77,13 @@ pub fn run() {
         state.update(clock_seed());
         let time = rl.get_time();
         let mut drawing = rl.begin_drawing(&thread);
-        rendering::draw(&mut drawing, &state, time);
+        rendering::draw(
+            &mut drawing,
+            &state,
+            time,
+            arena_shader.as_mut(),
+            &look_state,
+        );
     }
 }
 

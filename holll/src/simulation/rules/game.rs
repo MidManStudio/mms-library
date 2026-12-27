@@ -171,6 +171,36 @@ impl Game {
         }
     }
 
+    /// True when stepping from `from` onto `to` would legally attempt a capture.
+    pub fn is_legal_capture(&self, from: Coord, to: Coord) -> bool {
+        self.phase == Phase::Move && matches!(self.check_step(from, to), Ok(StepKind::Capture(_)))
+    }
+
+    /// Resolves a failed capture duel: sends the attacker back to an open
+    /// start-edge cell and passes the turn to the defender.
+    pub fn repel_capture(&mut self, from: Coord, to: Coord) -> Result<Event, RuleError> {
+        match self.phase {
+            Phase::Over { .. } => return Err(RuleError::GameOver),
+            Phase::Return => return Err(RuleError::WrongPhase),
+            Phase::Move => {}
+        }
+        let StepKind::Capture(victim) = self.check_step(from, to)? else {
+            return Err(RuleError::WrongPhase);
+        };
+        let me = self.current;
+        self.board.set(from, None);
+        let fallback = return_cells(&self.board, me)
+            .into_iter()
+            .next()
+            .unwrap_or(from);
+        self.board.set(fallback, Some(me));
+        self.turn += 1;
+        self.shift_gate();
+        self.hand_over(victim);
+        self.count_quiet_move();
+        Ok(Event::Moved { from, to: fallback })
+    }
+
     pub fn apply(&mut self, action: Action) -> Result<Event, RuleError> {
         match (self.phase, action) {
             (Phase::Over { .. }, _) => Err(RuleError::GameOver),

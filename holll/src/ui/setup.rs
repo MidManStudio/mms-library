@@ -2,7 +2,6 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/holll/ui.md, section "src/ui/setup.rs"
 // ============================================================================
-
 use super::menu::MenuAction;
 use crate::simulation::board::PIECES_PER_PLAYER;
 use crate::simulation::rules::{Config, Gates, DEFAULT_QUIET_LIMIT};
@@ -121,7 +120,7 @@ impl Setup {
         })
     }
 
-    /// Changes one choice. Navigation buttons leave the target unchanged.
+    /// Changes one choice. `Start` and `Online` change nothing here.
     pub fn apply(&mut self, action: MenuAction) {
         let wanted = match action {
             MenuAction::Decrease => self.target.saturating_sub(1),
@@ -136,7 +135,7 @@ impl Setup {
                 self.limit = (self.limit + 1) % QUIET_LIMITS.len();
                 self.target
             }
-            MenuAction::Start | MenuAction::Online | MenuAction::Arena => self.target,
+            MenuAction::Start | MenuAction::Online => self.target,
         };
         self.target = wanted.clamp(1, PIECES_PER_PLAYER);
     }

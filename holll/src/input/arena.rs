@@ -3,7 +3,7 @@
 // live in docs/holll/arena.md, section "src/input/arena.rs"
 // ============================================================================
 
-//! Reads desktop keyboard/mouse and multi-touch controls for the 3D arena.
+//! Reads desktop keyboard/mouse and multi-touch controls for a 3D capture duel.
 
 use sola_raylib::prelude::*;
 
@@ -28,14 +28,12 @@ impl TouchLookState {
     }
 }
 
-/// One frame of arena controls plus any UI click/tap or shortcut toggles.
+/// One frame of duel controls plus any UI click/tap or pause toggle.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ArenaFrameInput {
     pub input: DuelInput,
     pub ui_press: Option<Point>,
-    pub toggle_spellbook: bool,
     pub toggle_pause: bool,
-    pub reset: bool,
 }
 
 pub fn read_arena_input(
@@ -45,10 +43,8 @@ pub fn read_arena_input(
     look_state: &mut TouchLookState,
 ) -> ArenaFrameInput {
     let mut frame = ArenaFrameInput {
-        toggle_spellbook: rl.is_key_pressed(KeyboardKey::KEY_B),
         toggle_pause: rl.is_key_pressed(KeyboardKey::KEY_P)
             || rl.is_key_pressed(KeyboardKey::KEY_TAB),
-        reset: playing && rl.is_key_pressed(KeyboardKey::KEY_R),
         ..ArenaFrameInput::default()
     };
 
@@ -116,12 +112,7 @@ pub fn read_arena_input(
             frame.input.jump = true;
         } else if hud.slide_btn.contains(at) {
             frame.input.slide = true;
-        } else if new_touch
-            && (hud.spells_btn.contains(at)
-                || hud.reset_btn.contains(at)
-                || hud.pause_btn.contains(at)
-                || hud.menu_btn.contains(at))
-        {
+        } else if new_touch && (hud.pause_btn.contains(at) || hud.cancel_btn.contains(at)) {
             frame.ui_press = Some(at);
         } else if hud.look_zone.contains(at) && !hud.is_on_touch_button(at) {
             active_look = Some(at);
@@ -138,18 +129,14 @@ pub fn read_arena_input(
     }
     look_state.last_look = active_look;
 
-    // On desktop with an unlocked cursor, allow clicking top-bar HUD buttons.
+    // On desktop with an unlocked cursor, allow clicking top-bar buttons.
     if touch_count == 0
         && !rl.is_cursor_hidden()
         && rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT)
     {
         let pos = rl.get_mouse_position();
         let at = Point { x: pos.x, y: pos.y };
-        if hud.spells_btn.contains(at)
-            || hud.reset_btn.contains(at)
-            || hud.pause_btn.contains(at)
-            || hud.menu_btn.contains(at)
-        {
+        if hud.pause_btn.contains(at) || hud.cancel_btn.contains(at) {
             frame.ui_press = Some(at);
             frame.input.cast_primary = false;
         }

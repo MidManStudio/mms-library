@@ -3,9 +3,10 @@
 // live in docs/holll/app.md, section "src/app/state.rs"
 // ============================================================================
 
-use super::arena::ArenaState;
+use super::arena::{ArenaAction, ArenaState, CaptureTarget};
 use super::online::Online;
 use crate::net::{Msg, Network, NoNetwork};
+use crate::simulation::arena::duel::DuelOutcome;
 use crate::simulation::board::Player;
 use crate::simulation::rules::{coin_flip, Game, Phase};
 use crate::ui::controller::{Controller, Outcome, Tap};
@@ -67,7 +68,8 @@ impl Session {
     }
 }
 
-/// The whole app without a window: setup screen, lobby, board match, or 3D arena.
+/// The whole app without a window: setup screen, lobby, board match, or a
+/// capture-triggered 3D arena duel.
 pub struct AppState {
     pub(super) size: Size,
     pub(super) setup: Setup,
@@ -116,7 +118,7 @@ impl AppState {
         self.online.as_ref()
     }
 
-    /// `None` when not in the 3D arena practice mode.
+    /// `None` when no capture duel is active.
     pub fn arena(&self) -> Option<&ArenaState> {
         self.arena.as_ref()
     }
@@ -125,26 +127,41 @@ impl AppState {
         self.arena.as_mut()
     }
 
-    pub fn enter_arena(&mut self, seed: u64) {
-        self.session = None;
-        self.online = None;
-        self.arena = Some(ArenaState::new(seed));
-    }
-
-    pub fn leave_arena(&mut self) {
-        self.arena = None;
+    /// Applies the outcome of a finished capture duel back to the board.
+    pub fn apply_arena_action(&mut self, action: ArenaAction) {
+        match action {
+            ArenaAction::Stay => {}
+            ArenaAction::Cancel => {
+                self.arena = None;
+            }
+            ArenaAction::Finish { target, outcome } => {
+                self.arena = None;
+                if let Some(session) = self.session.as_mut() {
+                    match outcome {
+                        DuelOutcome::AttackerWon => {
+                            let _ = session.controller.finish_capture_won(target.from, target.to);
+                        }
+                        DuelOutcome::DefenderWon => {
+                            let _ = session
+                                .controller
+                                .finish_capture_lost(target.from, target.to);
+                        }
+                        DuelOutcome::Ongoing => {}
+                    }
+                }
+            }
+        }
     }
 
     pub fn addresses(&self) -> Vec<String> {
         self.network.addresses()
     }
 
-    /// Handles one press. `seed` feeds the coin flip or arena generation.
+    /// Handles one press. `seed` feeds the coin flip or capture duel draft.
     pub fn press(&mut self, at: Point, seed: u64) {
         if let Some(arena) = self.arena.as_mut() {
-            if arena.press_ui(self.size, at) {
-                self.arena = None;
-            }
+            let action = arena.press_ui(self.size, at);
+            self.apply_arena_action(action);
         } else if self.session.is_some() {
             self.press_match(at, seed);
         } else if self.online.is_some() {
@@ -158,7 +175,6 @@ impl AppState {
         match MenuLayout::new(self.size).action_at(at) {
             Some(MenuAction::Start) => self.session = Some(Session::new(self.setup, seed, None)),
             Some(MenuAction::Online) => self.online = Some(Online::new()),
-            Some(MenuAction::Arena) => self.arena = Some(ArenaState::new(seed)),
             Some(action) => self.setup.apply(action),
             None => {}
         }
@@ -192,6 +208,21 @@ impl AppState {
         let outcome = if layout.pass_button().contains(at) {
             session.controller.tap(Tap::Pass)
         } else if let Some(cell) = layout.cell_at(at) {
+            // Local capture attempts enter the 3-pick card draft and 3D arena
+            // duel instead of capturing immediately on the board.
+            if session.side().is_none() {
+                if let Some((from, to)) = session.controller.pending_capture(cell) {
+                    let attacker = session.controller.game().current();
+                    let target = CaptureTarget {
+                        from,
+                        to,
+                        attacker,
+                        defender: attacker.other(),
+                    };
+                    self.arena = Some(ArenaState::for_capture(seed, target));
+                    return;
+                }
+            }
             session.controller.tap(Tap::Cell(cell))
         } else {
             return;
@@ -220,6 +251,7 @@ impl AppState {
 
     fn leave_match(&mut self) {
         self.session = None;
+        self.arena = None;
         if self.online.take().is_some() {
             self.network.leave();
         }

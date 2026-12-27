@@ -9,7 +9,7 @@ use holll::simulation::arena::cards::{
     DraftCard, DraftRound, DraftState, StatBonuses, StatCard, StatKind, BOOST_TIERS,
     DRAFT_SECONDS,
 };
-use holll::simulation::arena::duel::{ArenaDuel, DuelInput, SimEvent};
+use holll::simulation::arena::duel::{ArenaDuel, DuelInput, DuelOutcome, SimEvent};
 use holll::simulation::arena::spells::{
     SpellId, SpellSlot, ALL_SPELLS, PRIMARY_SPELLS, SECONDARY_SPELLS,
 };
@@ -17,9 +17,14 @@ use holll::simulation::arena::tuning::{KILL_HEIGHT, RUN_SPEED, TICK};
 use holll::simulation::arena::{
     Aabb, Arena, Block, BlockKind, MoveEvent, MoveInput, Runner, Vec3,
 };
-use holll::ui::arena::{ArenaHudLayout, DraftLayout, SpellbookAction, SpellbookLayout};
+use holll::simulation::board::{Coord, Player};
+use holll::simulation::rules::{coin_flip, Phase};
+use holll::ui::arena::{ArenaHudLayout, DraftLayout, ResultLayout};
 use holll::ui::geometry::Size;
-use holll::ui::menu::{MenuAction, MenuLayout};
+use holll::ui::layout::Layout;
+use holll::ui::menu::MenuLayout;
+
+use crate::support::at;
 
 fn flat_arena() -> Arena {
     Arena::from_blocks(
@@ -41,6 +46,43 @@ fn step_many(
     all
 }
 
+fn seed_for(first: Player) -> u64 {
+    (0..).find(|&s| coin_flip(s) == first).expect("seed")
+}
+
+fn move_piece(app: &mut AppState, screen: Size, from: Coord, to: Coord) {
+    let layout = Layout::new(screen);
+    app.press(layout.cell_center(from), 0);
+    app.press(layout.cell_center(to), 0);
+}
+
+fn bring_o_and_x_into_capture_range(app: &mut AppState, screen: Size) -> (Coord, Coord) {
+    let start_seed = seed_for(Player::O);
+    let menu = MenuLayout::new(screen);
+    app.press(menu.start.center(), start_seed);
+    // O moves (2,0) inward toward the middle; X responds on its double opening
+    // turn moving (8,10) inward. Repeat until they meet off the outer ring.
+    let o_path = [(2, 0), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5)];
+    let x_path = [(2, 10), (2, 9), (2, 8), (2, 7), (2, 6)];
+    move_piece(app, screen, at(o_path[0].0, o_path[0].1), at(o_path[1].0, o_path[1].1));
+    // X's opening double turn: two steps toward O.
+    move_piece(app, screen, at(x_path[0].0, x_path[0].1), at(x_path[1].0, x_path[1].1));
+    move_piece(app, screen, at(x_path[1].0, x_path[1].1), at(x_path[2].0, x_path[2].1));
+    // O steps down.
+    move_piece(app, screen, at(o_path[1].0, o_path[1].1), at(o_path[2].0, o_path[2].1));
+    // X steps up.
+    move_piece(app, screen, at(x_path[2].0, x_path[2].1), at(x_path[3].0, x_path[3].1));
+    // O steps down.
+    move_piece(app, screen, at(o_path[2].0, o_path[2].1), at(o_path[3].0, o_path[3].1));
+    // X steps up.
+    move_piece(app, screen, at(x_path[3].0, x_path[3].1), at(x_path[4].0, x_path[4].1));
+    // O steps down.
+    move_piece(app, screen, at(o_path[3].0, o_path[3].1), at(o_path[4].0, o_path[4].1));
+    // X steps up to (2,5), adjacent to O at (2,4). Both are off the outer ring.
+    move_piece(app, screen, at(x_path[4].0, x_path[4].1), at(2, 5));
+    (at(2, 4), at(2, 5))
+}
+
 #[test]
 fn generated_arena_is_mirrored_and_has_breakable_covers() {
     let arena = Arena::generate(42);
@@ -55,7 +97,6 @@ fn generated_arena_is_mirrored_and_has_breakable_covers() {
         Vec3::new(-0.35, 0.0, -32.35),
         Vec3::new(0.35, 1.8, -31.65),
     )));
-    // Pairwise symmetry for mirrored blocks after the center grid slab.
     for pair in arena.blocks[1..].chunks_exact(2) {
         let a = pair[0].bounds;
         let b = pair[1].bounds;
@@ -139,8 +180,7 @@ fn runner_vaults_low_ledge_and_falls_into_abyss() {
     );
     assert!(events.contains(&MoveEvent::Vaulted));
 
-    let void_runner_pos = Vec3::new(0.0, KILL_HEIGHT - 1.0, 0.0);
-    let fallen = Runner::new(void_runner_pos);
+    let fallen = Runner::new(Vec3::new(0.0, KILL_HEIGHT - 1.0, 0.0));
     assert!(fallen.fallen());
 }
 
@@ -173,13 +213,16 @@ fn all_sixteen_spells_are_defined_with_valid_specs() {
         assert!(spec.mana > 0.0);
         assert!(spec.cooldown > 0.0);
         assert_eq!(
-            matches!(spell, SpellId::Fireball
-                | SpellId::ElectricZap
-                | SpellId::WindSlice
-                | SpellId::LightAxe
-                | SpellId::AntimatterBeam
-                | SpellId::GlassBall
-                | SpellId::TripleLight),
+            matches!(
+                spell,
+                SpellId::Fireball
+                    | SpellId::ElectricZap
+                    | SpellId::WindSlice
+                    | SpellId::LightAxe
+                    | SpellId::AntimatterBeam
+                    | SpellId::GlassBall
+                    | SpellId::TripleLight
+            ),
             spec.slot == SpellSlot::Primary
         );
     }
@@ -213,7 +256,6 @@ fn three_round_draft_advances_and_auto_picks_on_timeout() {
     assert_eq!(draft.round(), DraftRound::BaseSpell);
     assert!(matches!(draft.choices()[0], DraftCard::Spell(_)));
 
-    // Timeout auto-picks card 0 for Round 1.
     assert!(draft.tick(DRAFT_SECONDS + 0.1));
     assert_eq!(draft.round(), DraftRound::SecondarySpell);
     assert!(matches!(draft.choices()[1], DraftCard::Spell(_)));
@@ -263,36 +305,79 @@ fn arena_duel_casts_utility_and_offensive_spells() {
 }
 
 #[test]
-fn app_state_enters_arena_drafts_opens_spellbook_and_returns_to_menu() {
+fn capture_attempt_triggers_three_pick_draft_then_duel_win_captures_piece() {
     let screen = Size {
         width: 1100.0,
         height: 720.0,
     };
     let mut app = AppState::new(screen);
-    let menu = MenuLayout::new(screen);
-    assert_eq!(menu.action_at(menu.arena.center()), Some(MenuAction::Arena));
+    let (from, to) = bring_o_and_x_into_capture_range(&mut app, screen);
 
-    app.press(menu.arena.center(), 99);
-    assert!(app.session().is_none());
-    assert!(app.online().is_none());
+    // O attempts to capture X: arena must open on the 3-pick card draft first.
+    move_piece(&mut app, screen, from, to);
     assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Draft));
+    // Capture has NOT been applied on the board yet.
+    let board = app.session().expect("session").controller().game().board();
+    assert_eq!(board.get(from), Some(Player::O));
+    assert_eq!(board.get(to), Some(Player::X));
 
+    // Pick all 3 cards (base spell, utility magic, stat boost).
     let draft_layout = DraftLayout::new(screen);
-    app.press(draft_layout.skip_btn.center(), 99);
+    app.press(draft_layout.cards[0].center(), 0);
+    assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Draft));
+    app.press(draft_layout.cards[1].center(), 0);
+    assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Draft));
+    app.press(draft_layout.cards[2].center(), 0);
     assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Playing));
 
-    let spellbook_layout = SpellbookLayout::new(screen);
-    let equip_target = spellbook_layout.primary[3].0.center();
-    assert!(matches!(
-        spellbook_layout.action_at(equip_target),
-        Some(SpellbookAction::Equip(_))
-    ));
-
+    // Defeat the defending piece to win the duel.
     let hud = ArenaHudLayout::new(screen);
-    app.press(hud.spells_btn.center(), 99);
-    assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Spellbook));
-    app.press(spellbook_layout.close_btn.center(), 99);
-    assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Playing));
-    app.press(hud.menu_btn.center(), 99);
+    assert!(hud.cancel_btn.width > 0.0);
+    if let Some(arena) = app.arena_mut() {
+        arena.duel.enemies[0].alive = false;
+        arena.tick(DuelInput::default(), TICK);
+    }
+    assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Result));
+    assert_eq!(
+        app.arena().map(|a| a.outcome()),
+        Some(DuelOutcome::AttackerWon)
+    );
+
+    // Returning to the board applies the capture and puts defender X in Return.
+    let result_layout = ResultLayout::new(screen);
+    app.press(result_layout.continue_btn.center(), 0);
     assert!(app.arena().is_none());
+    let game = app.session().expect("session").controller().game();
+    assert_eq!(game.phase(), Phase::Return);
+    assert_eq!(game.current(), Player::X);
+    assert_eq!(game.board().get(to), Some(Player::O));
+    assert_eq!(game.board().get(from), None);
+}
+
+#[test]
+fn losing_capture_duel_returns_attacker_to_start_edge() {
+    let screen = Size {
+        width: 1100.0,
+        height: 720.0,
+    };
+    let mut app = AppState::new(screen);
+    let (from, to) = bring_o_and_x_into_capture_range(&mut app, screen);
+
+    move_piece(&mut app, screen, from, to);
+    let draft_layout = DraftLayout::new(screen);
+    app.press(draft_layout.skip_btn.center(), 0);
+    assert_eq!(app.arena().map(|a| a.phase), Some(ArenaPhase::Playing));
+
+    if let Some(arena) = app.arena_mut() {
+        arena.duel.outcome = DuelOutcome::DefenderWon;
+        arena.phase = ArenaPhase::Result;
+    }
+    let result_layout = ResultLayout::new(screen);
+    app.press(result_layout.continue_btn.center(), 0);
+    assert!(app.arena().is_none());
+    let game = app.session().expect("session").controller().game();
+    assert_eq!(game.phase(), Phase::Move);
+    assert_eq!(game.current(), Player::X);
+    assert_eq!(game.board().get(from), None);
+    assert_eq!(game.board().get(to), Some(Player::X));
 }

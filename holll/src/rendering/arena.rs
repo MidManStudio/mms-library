@@ -3,20 +3,21 @@
 // live in docs/holll/arena.md, section "src/rendering/arena.rs"
 // ============================================================================
 
-//! 3D Raylib renderer for the Holll arena practice mode, plus minimal HUD,
-//! touch controls, card draft overlay, spellbook modal, and pause screen.
+//! 3D Raylib renderer for a capture-triggered Holll arena duel, plus the
+//! 3-pick card draft overlay, minimal HUD, touch controls, pause screen, and
+//! duel result handoff.
 
 use sola_raylib::prelude::*;
 
 use super::convert::{point, rect};
 use super::{text, theme, widgets};
 use crate::app::arena::{ArenaPhase, ArenaState};
-use crate::simulation::arena::cards::{DraftCard, DraftRound, ALL_STATS};
-use crate::simulation::arena::duel::{ArenaDuel, EffectKind, Enemy, EnemyKind};
-use crate::simulation::arena::level::{Block, BlockKind};
+use crate::simulation::arena::cards::{DraftCard, DraftRound};
+use crate::simulation::arena::duel::{ArenaDuel, DuelOutcome, EffectKind, Enemy, EnemyKind};
 use crate::simulation::arena::spells::SpellId;
-use crate::simulation::arena::Vec3;
-use crate::ui::arena::{stat_heading, ArenaHudLayout, DraftLayout, PauseLayout, SpellbookLayout};
+use crate::simulation::arena::{Block, BlockKind, Vec3};
+use crate::simulation::board::Player;
+use crate::ui::arena::{ArenaHudLayout, DraftLayout, PauseLayout, ResultLayout};
 use crate::ui::geometry::{Point, Rect, Size};
 
 const SKY_BG: Color = Color::new(14, 18, 36, 255);
@@ -41,11 +42,18 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, screen: Size, state: &ArenaState, time
         let mut d3d = d.begin_mode3D(camera);
         draw_backdrop(&mut d3d, time as f32);
         draw_blocks(&mut d3d, &duel.arena.blocks);
-        draw_enemies(&mut d3d, &duel.enemies, time as f32);
+        draw_enemies(&mut d3d, duel, time as f32);
         draw_projectiles_and_fx(&mut d3d, duel, time as f32);
     }
 
-    draw_enemy_bars(d, screen, camera, duel.eye_position(), look_dir, &duel.enemies);
+    draw_enemy_bars(
+        d,
+        screen,
+        camera,
+        duel.eye_position(),
+        look_dir,
+        &duel.enemies,
+    );
     draw_hud(d, screen, duel);
 
     if duel.player_flash > 0.0 {
@@ -59,8 +67,8 @@ pub fn draw(d: &mut RaylibDrawHandle<'_>, screen: Size, state: &ArenaState, time
     match state.phase {
         ArenaPhase::Draft => draw_draft_overlay(d, screen, state),
         ArenaPhase::Playing => draw_touch_controls(d, screen, duel),
-        ArenaPhase::Spellbook => draw_spellbook_overlay(d, screen, duel),
         ArenaPhase::Paused => draw_pause_overlay(d, screen),
+        ArenaPhase::Result => draw_result_overlay(d, screen, state),
     }
 }
 
@@ -72,7 +80,6 @@ fn build_camera(duel: &ArenaDuel) -> Camera3D {
 
 fn draw_backdrop<D: RaylibDraw3D>(d3d: &mut D, time: f32) {
     let pulse = (time * 1.4).sin() * 0.4;
-    // Concentric abyss rings beneath the floating arena.
     for (radius, y, color) in [
         (24.0 + pulse, -14.0, Color::new(50, 32, 128, 120)),
         (38.0 - pulse, -16.5, Color::new(34, 16, 200, 95)),
@@ -88,7 +95,6 @@ fn draw_backdrop<D: RaylibDraw3D>(d3d: &mut D, time: f32) {
     }
     d3d.draw_grid(20, 5.0);
 
-    // Four distant gate landmark arches (N, E, S, W).
     for (x, z, wide, deep, color) in [
         (0.0, -40.0, 9.0, 1.2, theme::GATE_OPEN),
         (0.0, 40.0, 9.0, 1.2, theme::GATE_OPEN),
@@ -117,17 +123,22 @@ fn draw_blocks<D: RaylibDraw3D>(d3d: &mut D, blocks: &[Block]) {
             BlockKind::Ledge => (LEDGE_FILL, LEDGE_TRIM),
             BlockKind::GlassPlatform => (GLASS_FILL, GLASS_TRIM),
             BlockKind::Cover => match block.cover_stage() {
-                0 => (Color::new(196, 174, 128, 255), Color::new(255, 210, 130, 255)),
-                1 => (Color::new(198, 132, 74, 255), Color::new(255, 165, 68, 255)),
+                0 => (
+                    Color::new(196, 174, 128, 255),
+                    Color::new(255, 210, 130, 255),
+                ),
+                1 => (
+                    Color::new(198, 132, 74, 255),
+                    Color::new(255, 165, 68, 255),
+                ),
                 _ => (Color::new(204, 66, 52, 255), Color::new(255, 118, 92, 255)),
             },
         };
         d3d.draw_cube_v(v3(center), v3(size), fill);
         d3d.draw_cube_wires_v(v3(center), v3(size), trim);
 
-        // Draw crack cross lines on damaged breakable cover blocks.
         if block.kind == BlockKind::Cover && block.cover_stage() >= 1 {
-            let z_face = if size.x >= size.z {
+            let edge = if size.x >= size.z {
                 block.bounds.max.z + 0.04
             } else {
                 block.bounds.max.x + 0.04
@@ -139,14 +150,14 @@ fn draw_blocks<D: RaylibDraw3D>(d3d: &mut D, blocks: &[Block]) {
                 let y0 = block.bounds.min.y + 0.15;
                 let y1 = block.bounds.max.y - 0.15;
                 d3d.draw_line_3D(
-                    Vector3::new(x0, y0, z_face),
-                    Vector3::new(x1, y1, z_face),
+                    Vector3::new(x0, y0, edge),
+                    Vector3::new(x1, y1, edge),
                     crack_color,
                 );
                 if block.cover_stage() >= 2 {
                     d3d.draw_line_3D(
-                        Vector3::new(x0, y1, z_face),
-                        Vector3::new(x1, y0, z_face),
+                        Vector3::new(x0, y1, edge),
+                        Vector3::new(x1, y0, edge),
                         crack_color,
                     );
                 }
@@ -156,14 +167,14 @@ fn draw_blocks<D: RaylibDraw3D>(d3d: &mut D, blocks: &[Block]) {
                 let y0 = block.bounds.min.y + 0.15;
                 let y1 = block.bounds.max.y - 0.15;
                 d3d.draw_line_3D(
-                    Vector3::new(z_face, y0, z0),
-                    Vector3::new(z_face, y1, z1),
+                    Vector3::new(edge, y0, z0),
+                    Vector3::new(edge, y1, z1),
                     crack_color,
                 );
                 if block.cover_stage() >= 2 {
                     d3d.draw_line_3D(
-                        Vector3::new(z_face, y1, z0),
-                        Vector3::new(z_face, y0, z1),
+                        Vector3::new(edge, y1, z0),
+                        Vector3::new(edge, y0, z1),
                         crack_color,
                     );
                 }
@@ -172,8 +183,8 @@ fn draw_blocks<D: RaylibDraw3D>(d3d: &mut D, blocks: &[Block]) {
     }
 }
 
-fn draw_enemies<D: RaylibDraw3D>(d3d: &mut D, enemies: &[Enemy], time: f32) {
-    for enemy in enemies {
+fn draw_enemies<D: RaylibDraw3D>(d3d: &mut D, duel: &ArenaDuel, time: f32) {
+    for enemy in &duel.enemies {
         if !enemy.alive {
             continue;
         }
@@ -181,6 +192,8 @@ fn draw_enemies<D: RaylibDraw3D>(d3d: &mut D, enemies: &[Enemy], time: f32) {
             Color::WHITE
         } else if enemy.chill_timer > 0.0 {
             Color::new(112, 224, 255, 255)
+        } else if duel.capture_mode {
+            theme::player(duel.defender)
         } else {
             match enemy.kind {
                 EnemyKind::Striker => Color::new(246, 56, 70, 255),
@@ -305,7 +318,11 @@ fn draw_projectiles_and_fx<D: RaylibDraw3D>(d3d: &mut D, duel: &ArenaDuel, time:
 
     if let Some(pull) = duel.force_pull {
         let start = duel.eye_position() + Vec3::new(0.0, -0.35, 0.0);
-        d3d.draw_line_3D(v3(start), v3(pull.target_point), Color::new(178, 132, 255, 255));
+        d3d.draw_line_3D(
+            v3(start),
+            v3(pull.target_point),
+            Color::new(178, 132, 255, 255),
+        );
     }
 
     if duel.shield > 0.0 {
@@ -363,7 +380,6 @@ fn draw_hud(d: &mut RaylibDrawHandle<'_>, screen: Size, duel: &ArenaDuel) {
     let hud = ArenaHudLayout::new(screen);
     let pad = 12.0;
 
-    // Top-left compact vitals: HP, Shield, Mana, Wave/KO.
     draw_bar(
         d,
         Rect::new(pad, pad, 176.0, 14.0),
@@ -387,25 +403,21 @@ fn draw_hud(d: &mut RaylibDrawHandle<'_>, screen: Size, duel: &ArenaDuel) {
             &format!("SHLD {}", duel.shield.round()),
         );
     }
-    let stats_y = if duel.shield > 0.0 { pad + 52.0 } else { pad + 36.0 };
-    d.draw_text(
-        &format!(
-            "W{}  KO {}  BRK {}",
-            duel.wave, duel.kills, duel.covers_broken
-        ),
-        pad as i32,
-        stats_y as i32,
-        15,
-        theme::TEXT,
+    let stats_y = if duel.shield > 0.0 {
+        pad + 52.0
+    } else {
+        pad + 36.0
+    };
+    let duel_label = format!(
+        "DUEL {} vs {}",
+        side_label(duel.attacker),
+        side_label(duel.defender)
     );
+    d.draw_text(&duel_label, pad as i32, stats_y as i32, 15, theme::TEXT);
 
-    // Top-right action buttons.
-    widgets::button(d, hud.spells_btn, "Spells [B]", theme::BUTTON);
-    widgets::button(d, hud.reset_btn, "Reset [R]", theme::BUTTON);
     widgets::button(d, hud.pause_btn, "Pause [P]", theme::BUTTON);
-    widgets::button(d, hud.menu_btn, "Menu", theme::BUTTON_WARN);
+    widgets::button(d, hud.cancel_btn, "Cancel", theme::BUTTON_WARN);
 
-    // Center crosshair and hit marker.
     let cx = screen.width / 2.0;
     let cy = screen.height / 2.0;
     let cross_color = if duel.hit_marker > 0.0 {
@@ -452,7 +464,6 @@ fn draw_hud(d: &mut RaylibDrawHandle<'_>, screen: Size, duel: &ArenaDuel) {
         );
     }
 
-    // Bottom-center equipped spell indicators.
     let slot_w = 132.0;
     let slot_h = 34.0;
     let slot_y = screen.height - slot_h - 14.0;
@@ -488,7 +499,12 @@ fn draw_touch_controls(d: &mut RaylibDrawHandle<'_>, screen: Size, duel: &ArenaD
     d.draw_circle_lines_v(point(center), radius, Color::new(160, 180, 235, 160));
     d.draw_circle_v(point(center), radius * 0.34, Color::new(200, 214, 255, 120));
 
-    widgets::button(d, hud.primary_btn, duel.primary.short(), rgb(duel.primary.color(), 185));
+    widgets::button(
+        d,
+        hud.primary_btn,
+        duel.primary.short(),
+        rgb(duel.primary.color(), 185),
+    );
     widgets::button(
         d,
         hud.secondary_btn,
@@ -506,9 +522,9 @@ fn draw_draft_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size, state: &ArenaS
     );
     let layout = DraftLayout::new(screen);
     let round_title = match state.draft.round() {
-        DraftRound::BaseSpell => "ROUND 1/3: PICK BASE SPELL",
-        DraftRound::SecondarySpell => "ROUND 2/3: PICK UTILITY MAGIC",
-        DraftRound::BoostCard => "ROUND 3/3: PICK STAT BOOST",
+        DraftRound::BaseSpell => "CAPTURE DUEL - PICK 1 OF 3: BASE SPELL",
+        DraftRound::SecondarySpell => "CAPTURE DUEL - PICK 2 OF 3: UTILITY MAGIC",
+        DraftRound::BoostCard => "CAPTURE DUEL - PICK 3 OF 3: STAT BOOST",
         DraftRound::Done => "READY",
     };
     text::centered(
@@ -516,16 +532,36 @@ fn draw_draft_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size, state: &ArenaS
         round_title,
         Point {
             x: screen.width / 2.0,
-            y: screen.height * 0.12,
+            y: screen.height * 0.11,
         },
-        28,
+        text::fitted(d, round_title, 26, screen.width * 0.92),
         theme::TEXT,
+    );
+    let matchup = format!(
+        "Attacker {} vs Defender {}",
+        side_label(state.target.attacker),
+        side_label(state.target.defender)
+    );
+    text::centered(
+        d,
+        &matchup,
+        Point {
+            x: screen.width / 2.0,
+            y: screen.height * 0.155,
+        },
+        16,
+        theme::MUTED,
     );
     let timer_w = (screen.width * 0.5).min(480.0);
     let ratio = (state.draft.timer() / 10.0).clamp(0.0, 1.0);
     draw_bar(
         d,
-        Rect::new((screen.width - timer_w) / 2.0, screen.height * 0.18, timer_w, 14.0),
+        Rect::new(
+            (screen.width - timer_w) / 2.0,
+            screen.height * 0.195,
+            timer_w,
+            14.0,
+        ),
         ratio,
         theme::GATE_OPEN,
         &format!("Auto-pick in {:.1}s", state.draft.timer().max(0.0)),
@@ -541,7 +577,7 @@ fn draw_draft_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size, state: &ArenaS
             DraftCard::Boost(stat) => (
                 rgb(stat.stat.color(), 255),
                 format!("+{} {}", stat.value, stat.stat.label()),
-                "Stacks with your arena loadout.",
+                "Boosts your stats for this capture duel.",
             ),
         };
         d.draw_rectangle_rounded(rect(area), 0.12, 8, Color::new(34, 38, 62, 245));
@@ -571,75 +607,7 @@ fn draw_draft_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size, state: &ArenaS
         }
     }
 
-    widgets::button(d, layout.skip_btn, "Skip Draft", theme::BUTTON);
-}
-
-fn draw_spellbook_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size, duel: &ArenaDuel) {
-    d.draw_rectangle_rec(
-        Rectangle::new(0.0, 0.0, screen.width, screen.height),
-        theme::OVERLAY,
-    );
-    let layout = SpellbookLayout::new(screen);
-    d.draw_rectangle_rounded(rect(layout.panel), 0.05, 8, Color::new(24, 28, 46, 250));
-    d.draw_rectangle_lines_ex(rect(layout.panel), 2.0, theme::BUTTON_ACTIVE);
-
-    d.draw_text(
-        "SPELLBOOK & BOOST CARDS",
-        (layout.panel.x + 16.0) as i32,
-        (layout.panel.y + 18.0) as i32,
-        20,
-        theme::TEXT,
-    );
-    widgets::button(d, layout.clear_btn, "Clear Boosts", theme::BUTTON_WARN);
-    widgets::button(d, layout.close_btn, "Close", theme::BUTTON_ACTIVE);
-
-    d.draw_text(
-        "Primary Attacks (7)",
-        (layout.panel.x + 16.0) as i32,
-        (layout.panel.y + 54.0) as i32,
-        15,
-        theme::MUTED,
-    );
-    for &(area, spell) in &layout.primary {
-        let fill = if duel.primary == spell {
-            rgb(spell.color(), 255)
-        } else {
-            theme::BUTTON
-        };
-        widgets::button(d, area, spell.short(), fill);
-    }
-
-    if let Some(&(first_sec, _)) = layout.secondary.first() {
-        d.draw_text(
-            "Utility & Defense Magics (9)",
-            (layout.panel.x + 16.0) as i32,
-            (first_sec.y - 20.0) as i32,
-            15,
-            theme::MUTED,
-        );
-    }
-    for &(area, spell) in &layout.secondary {
-        let fill = if duel.secondary == spell {
-            rgb(spell.color(), 255)
-        } else {
-            theme::BUTTON
-        };
-        widgets::button(d, area, spell.short(), fill);
-    }
-
-    for (row, stat) in ALL_STATS.into_iter().enumerate() {
-        let label_rect = layout.stat_label_rect(row);
-        d.draw_text(
-            &format!("{} +{}", stat_heading(stat), duel.bonuses.value(stat)),
-            label_rect.x as i32,
-            (label_rect.y + 4.0) as i32,
-            14,
-            rgb(stat.color(), 255),
-        );
-    }
-    for &(area, card) in &layout.boosts {
-        widgets::button(d, area, &format!("+{}", card.value), theme::BUTTON);
-    }
+    widgets::button(d, layout.skip_btn, "Auto-pick remaining", theme::BUTTON);
 }
 
 fn draw_pause_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size) {
@@ -650,7 +618,7 @@ fn draw_pause_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size) {
     let layout = PauseLayout::new(screen);
     text::centered(
         d,
-        "ARENA PAUSED",
+        "DUEL PAUSED",
         Point {
             x: screen.width / 2.0,
             y: layout.resume_btn.y - 38.0,
@@ -658,10 +626,58 @@ fn draw_pause_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size) {
         28,
         theme::TEXT,
     );
-    widgets::button(d, layout.resume_btn, "Resume", theme::BUTTON_ACTIVE);
-    widgets::button(d, layout.spells_btn, "Spellbook & Boosts", theme::BUTTON);
-    widgets::button(d, layout.reset_btn, "Reset Arena", theme::BUTTON);
-    widgets::button(d, layout.exit_btn, "Back to Menu", theme::BUTTON_WARN);
+    widgets::button(d, layout.resume_btn, "Resume Duel", theme::BUTTON_ACTIVE);
+    widgets::button(d, layout.cancel_btn, "Cancel Capture", theme::BUTTON_WARN);
+}
+
+fn draw_result_overlay(d: &mut RaylibDrawHandle<'_>, screen: Size, state: &ArenaState) {
+    d.draw_rectangle_rec(
+        Rectangle::new(0.0, 0.0, screen.width, screen.height),
+        theme::OVERLAY,
+    );
+    let layout = ResultLayout::new(screen);
+    let (title, detail, accent) = match state.outcome() {
+        DuelOutcome::AttackerWon => (
+            "CAPTURE WON!",
+            format!(
+                "{} takes the piece. {} will return it to its edge.",
+                side_label(state.target.attacker),
+                side_label(state.target.defender)
+            ),
+            theme::HOLE,
+        ),
+        DuelOutcome::DefenderWon => (
+            "DEFENDER HELD!",
+            format!(
+                "{} held the cell. {} goes back to its start edge.",
+                side_label(state.target.defender),
+                side_label(state.target.attacker)
+            ),
+            theme::GATE_OPEN,
+        ),
+        DuelOutcome::Ongoing => ("DUEL COMPLETE", String::new(), theme::TEXT),
+    };
+    text::centered(
+        d,
+        title,
+        Point {
+            x: screen.width / 2.0,
+            y: screen.height * 0.40,
+        },
+        34,
+        accent,
+    );
+    text::centered(
+        d,
+        &detail,
+        Point {
+            x: screen.width / 2.0,
+            y: screen.height * 0.47,
+        },
+        text::fitted(d, &detail, 18, screen.width * 0.88),
+        theme::TEXT,
+    );
+    widgets::button(d, layout.continue_btn, "Return to Board", theme::BUTTON_ACTIVE);
 }
 
 fn draw_bar(d: &mut RaylibDrawHandle<'_>, area: Rect, ratio: f32, fill: Color, label: &str) {
@@ -672,6 +688,13 @@ fn draw_bar(d: &mut RaylibDrawHandle<'_>, area: Rect, ratio: f32, fill: Color, l
         fill,
     );
     text::centered(d, label, area.center(), 12, Color::WHITE);
+}
+
+fn side_label(player: Player) -> &'static str {
+    match player {
+        Player::O => "O",
+        Player::X => "X",
+    }
 }
 
 fn v3(vec: Vec3) -> Vector3 {

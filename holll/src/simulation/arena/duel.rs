@@ -17,6 +17,7 @@ use super::tuning::{
     GLASS_PLATFORM_TTL, MANA_REGEN_PER_SEC, MAX_PITCH, STONE_WALL_HP, STONE_WALL_TTL, TICK,
 };
 use super::vec3::Vec3;
+use crate::simulation::board::Player;
 
 const PLAYER_START_YAW: f32 = 0.0;
 const ENEMY_HEIGHT: f32 = 1.9;
@@ -169,6 +170,13 @@ pub struct ForcePullState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DuelOutcome {
+    Ongoing,
+    AttackerWon,
+    DefenderWon,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimEvent {
     Move(MoveEvent),
     SpellCast(SpellId),
@@ -212,6 +220,10 @@ pub struct ArenaDuel {
     pub player_flash: f32,
     pub banner: &'static str,
     pub banner_timer: f32,
+    pub capture_mode: bool,
+    pub attacker: Player,
+    pub defender: Player,
+    pub outcome: DuelOutcome,
     wave_timer: f32,
     seed: u64,
     next_enemy_id: u32,
@@ -260,11 +272,33 @@ impl ArenaDuel {
             player_flash: 0.0,
             banner: "",
             banner_timer: 0.0,
+            capture_mode: false,
+            attacker: Player::O,
+            defender: Player::X,
+            outcome: DuelOutcome::Ongoing,
             wave_timer: 0.0,
             seed,
             next_enemy_id: 1,
         };
         duel.spawn_wave();
+        duel
+    }
+
+    /// Creates a 1v1 arena duel triggered by a capture attempt on the board.
+    pub fn for_capture(
+        seed: u64,
+        attacker: Player,
+        defender: Player,
+        primary: SpellId,
+        secondary: SpellId,
+        initial_boost: Option<StatCard>,
+    ) -> ArenaDuel {
+        let mut duel = ArenaDuel::new(seed, primary, secondary, initial_boost);
+        duel.capture_mode = true;
+        duel.attacker = attacker;
+        duel.defender = defender;
+        duel.outcome = DuelOutcome::Ongoing;
+        duel.spawn_defender();
         duel
     }
 
@@ -309,7 +343,14 @@ impl ArenaDuel {
         let secondary = self.secondary;
         let bonuses = self.bonuses;
         let seed = self.seed;
-        *self = ArenaDuel::new(seed, primary, secondary, None);
+        let capture_mode = self.capture_mode;
+        let attacker = self.attacker;
+        let defender = self.defender;
+        *self = if capture_mode {
+            ArenaDuel::for_capture(seed, attacker, defender, primary, secondary, None)
+        } else {
+            ArenaDuel::new(seed, primary, secondary, None)
+        };
         self.bonuses = bonuses;
         let derived = bonuses.derive();
         self.max_health = derived.max_health;
@@ -347,6 +388,9 @@ impl ArenaDuel {
 
     pub fn step_tick(&mut self, input: DuelInput, dt: f32) -> Vec<SimEvent> {
         let mut events = Vec::new();
+        if self.outcome != DuelOutcome::Ongoing {
+            return events;
+        }
         self.yaw += input.yaw_delta;
         self.pitch = (self.pitch + input.pitch_delta).clamp(-MAX_PITCH, MAX_PITCH);
 
@@ -387,8 +431,18 @@ impl ArenaDuel {
         }
 
         if self.runner.fallen() {
-            self.respawn_player();
-            events.push(SimEvent::PlayerRespawned);
+            if self.capture_mode {
+                self.damage_player(35.0, &mut events);
+                if self.outcome == DuelOutcome::Ongoing {
+                    self.runner.reset(self.arena.spawns[0]);
+                    self.yaw = PLAYER_START_YAW;
+                    self.pitch = 0.0;
+                    self.set_banner("ABYSS FALL -35 HP", 1.2);
+                }
+            } else {
+                self.respawn_player();
+                events.push(SimEvent::PlayerRespawned);
+            }
         }
 
         self.update_projectiles(dt, &mut events);
@@ -397,13 +451,19 @@ impl ArenaDuel {
 
         let alive_count = self.enemies.iter().filter(|e| e.alive).count();
         if alive_count == 0 {
-            self.wave_timer += dt;
-            if self.wave_timer >= WAVE_RESPAWN_DELAY {
-                self.wave += 1;
-                self.wave_timer = 0.0;
-                self.spawn_wave();
-                self.set_banner("NEW WAVE", 1.6);
+            if self.capture_mode {
+                self.outcome = DuelOutcome::AttackerWon;
+                self.set_banner("CAPTURE WON!", 2.0);
                 events.push(SimEvent::WaveCleared);
+            } else {
+                self.wave_timer += dt;
+                if self.wave_timer >= WAVE_RESPAWN_DELAY {
+                    self.wave += 1;
+                    self.wave_timer = 0.0;
+                    self.spawn_wave();
+                    self.set_banner("NEW WAVE", 1.6);
+                    events.push(SimEvent::WaveCleared);
+                }
             }
         }
 
@@ -1020,6 +1080,29 @@ impl ArenaDuel {
         self.projectiles.extend(shots);
     }
 
+    fn spawn_defender(&mut self) {
+        self.enemies.clear();
+        let pos = Vec3::new(0.0, 0.0, 0.0);
+        let id = self.next_enemy_id;
+        self.next_enemy_id += 1;
+        let max_hp = 120.0;
+        self.enemies.push(Enemy {
+            id,
+            kind: EnemyKind::Striker,
+            position: pos,
+            velocity: Vec3::ZERO,
+            hp: max_hp,
+            max_hp,
+            chill_timer: 0.0,
+            windup: 0.0,
+            attack_cooldown: 1.2,
+            hit_flash: 0.0,
+            strafe_sign: 1.0,
+            alive: true,
+            anchor: pos,
+        });
+    }
+
     fn spawn_wave(&mut self) {
         self.enemies.clear();
         let layouts = [
@@ -1137,8 +1220,13 @@ impl ArenaDuel {
             self.player_flash = 0.25;
             events.push(SimEvent::PlayerDamaged);
             if self.health <= 0.0 {
-                self.respawn_player();
-                events.push(SimEvent::PlayerRespawned);
+                if self.capture_mode {
+                    self.outcome = DuelOutcome::DefenderWon;
+                    self.set_banner("DEFENDER HELD!", 2.0);
+                } else {
+                    self.respawn_player();
+                    events.push(SimEvent::PlayerRespawned);
+                }
             }
         }
     }
@@ -1181,7 +1269,7 @@ impl ArenaDuel {
                 best = Some((idx, dist));
             }
         }
-        best
+        best.map(|(idx, _)| idx)
     }
 
     fn set_banner(&mut self, text: &'static str, seconds: f32) {

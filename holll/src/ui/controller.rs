@@ -106,6 +106,39 @@ impl Controller {
         marks
     }
 
+    /// If tapping `at` would legally attempt a capture with the selected piece,
+    /// returns `(from, to)` without modifying the board.
+    pub fn pending_capture(&self, at: Coord) -> Option<(Coord, Coord)> {
+        if self.game.phase() != Phase::Move {
+            return None;
+        }
+        let from = self.selected?;
+        self.game
+            .is_legal_capture(from, at)
+            .then_some((from, at))
+    }
+
+    /// Applies a capture after the attacker wins the 3D arena duel.
+    pub fn finish_capture_won(&mut self, from: Coord, to: Coord) -> Outcome {
+        self.apply(Action::Step { from, to })
+    }
+
+    /// Resolves a capture after the defender wins the 3D arena duel.
+    pub fn finish_capture_lost(&mut self, from: Coord, to: Coord) -> Outcome {
+        match self.game.repel_capture(from, to) {
+            Ok(event) => {
+                self.selected = None;
+                self.last_action = None;
+                self.notice = Notice::Event(event);
+                Outcome::Applied(event)
+            }
+            Err(error) => {
+                self.notice = Notice::Rejected(error);
+                Outcome::Rejected(error)
+            }
+        }
+    }
+
     pub fn tap(&mut self, tap: Tap) -> Outcome {
         match (self.game.phase(), tap) {
             (Phase::Over { .. }, _) | (Phase::Return, Tap::Pass) => Outcome::Ignored,

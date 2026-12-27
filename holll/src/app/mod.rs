@@ -20,6 +20,7 @@ use crate::input::pointer::pressed_at;
 use crate::net::Service;
 use crate::rendering;
 use crate::ui::geometry::Size;
+use arena::ArenaAction;
 use state::AppState;
 
 #[cfg(not(target_os = "android"))]
@@ -48,21 +49,15 @@ pub fn run() {
         let playing_arena = state.arena().is_some_and(arena::ArenaState::is_playing);
         sync_cursor(&mut rl, playing_arena);
 
-        let mut leave_arena = false;
+        let mut arena_action = ArenaAction::Stay;
         if state.arena().is_some() {
             let frame = read_arena_input(&rl, size, playing_arena, &mut look_state);
             if let Some(arena) = state.arena_mut() {
-                if frame.toggle_spellbook {
-                    arena.toggle_spellbook();
-                }
                 if frame.toggle_pause {
                     arena.toggle_pause();
                 }
-                if frame.reset {
-                    arena.reset_duel();
-                }
                 if let Some(at) = frame.ui_press {
-                    leave_arena = arena.press_ui(size, at);
+                    arena_action = arena.press_ui(size, at);
                 } else {
                     arena.tick(frame.input, dt);
                 }
@@ -73,8 +68,8 @@ pub fn run() {
                 state.press(at, clock_seed());
             }
         }
-        if leave_arena {
-            state.leave_arena();
+        if arena_action != ArenaAction::Stay {
+            state.apply_arena_action(arena_action);
             sync_cursor(&mut rl, false);
         }
 

@@ -2,7 +2,6 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/holll/ui.md, section "src/ui/menu.rs"
 // ============================================================================
-
 use super::geometry::{Point, Rect, Size};
 
 /// What a press on the setup screen asks for.
@@ -16,7 +15,6 @@ pub enum MenuAction {
     NextLimit,
     Start,
     Online,
-    Arena,
 }
 
 /// Rectangles of the setup screen for one screen size.
@@ -34,7 +32,6 @@ pub struct MenuLayout {
     pub summary: Rect,
     pub start: Rect,
     pub online: Rect,
-    pub arena: Rect,
 }
 
 impl MenuLayout {
@@ -53,22 +50,21 @@ impl MenuLayout {
             )
         };
         MenuLayout {
-            title: block(0.0, 0.0, 1.0, 0.13),
-            subtitle: block(0.0, 0.14, 1.0, 0.05),
-            minus: block(0.0, 0.21, 0.28, 0.13),
-            value: block(0.30, 0.21, 0.40, 0.13),
-            plus: block(0.72, 0.21, 0.28, 0.13),
+            title: block(0.0, 0.0, 1.0, 0.15),
+            subtitle: block(0.0, 0.16, 1.0, 0.06),
+            minus: block(0.0, 0.24, 0.28, 0.14),
+            value: block(0.30, 0.24, 0.40, 0.14),
+            plus: block(0.72, 0.24, 0.28, 0.14),
             presets: [
-                (block(0.0, 0.36, 0.31, 0.10), MenuAction::Set(5)),
-                (block(0.345, 0.36, 0.31, 0.10), MenuAction::Set(10)),
-                (block(0.69, 0.36, 0.31, 0.10), MenuAction::All),
+                (block(0.0, 0.41, 0.31, 0.11), MenuAction::Set(5)),
+                (block(0.345, 0.41, 0.31, 0.11), MenuAction::Set(10)),
+                (block(0.69, 0.41, 0.31, 0.11), MenuAction::All),
             ],
-            rules: block(0.0, 0.49, 0.485, 0.10),
-            limit: block(0.515, 0.49, 0.485, 0.10),
-            summary: block(0.0, 0.61, 1.0, 0.05),
-            start: block(0.0, 0.68, 0.485, 0.14),
-            online: block(0.515, 0.68, 0.485, 0.14),
-            arena: block(0.0, 0.84, 1.0, 0.14),
+            rules: block(0.0, 0.57, 0.485, 0.11),
+            limit: block(0.515, 0.57, 0.485, 0.11),
+            summary: block(0.0, 0.70, 1.0, 0.05),
+            start: block(0.0, 0.79, 0.485, 0.17),
+            online: block(0.515, 0.79, 0.485, 0.17),
         }
     }
 
@@ -80,7 +76,6 @@ impl MenuLayout {
             (self.limit, MenuAction::NextLimit),
             (self.start, MenuAction::Start),
             (self.online, MenuAction::Online),
-            (self.arena, MenuAction::Arena),
         ];
         fixed
             .into_iter()

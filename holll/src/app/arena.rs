@@ -3,37 +3,65 @@
 // live in docs/holll/arena.md, section "src/app/arena.rs"
 // ============================================================================
 
-//! Top-level state machine for the 3D arena practice mode: Draft, Playing,
-//! Spellbook, and Paused.
+//! State machine for a board-triggered capture duel: 3-pick card draft, 3D
+//! arena play, pause, and result handoff back to the board.
 
 use crate::simulation::arena::cards::DraftState;
-use crate::simulation::arena::duel::{ArenaDuel, DuelInput};
+use crate::simulation::arena::duel::{ArenaDuel, DuelInput, DuelOutcome};
 use crate::simulation::arena::spells::SpellId;
-use crate::ui::arena::{
-    ArenaHudLayout, DraftLayout, PauseLayout, SpellbookAction, SpellbookLayout,
-};
+use crate::simulation::board::{Coord, Player};
+use crate::ui::arena::{ArenaHudLayout, DraftLayout, PauseLayout, ResultLayout};
 use crate::ui::geometry::{Point, Size};
+
+/// The board capture that triggered the duel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CaptureTarget {
+    pub from: Coord,
+    pub to: Coord,
+    pub attacker: Player,
+    pub defender: Player,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArenaPhase {
     Draft,
     Playing,
-    Spellbook,
     Paused,
+    Result,
+}
+
+/// What the app should do after handling an arena UI press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArenaAction {
+    Stay,
+    Cancel,
+    Finish {
+        target: CaptureTarget,
+        outcome: DuelOutcome,
+    },
 }
 
 #[derive(Clone, Debug)]
 pub struct ArenaState {
+    pub target: CaptureTarget,
     pub phase: ArenaPhase,
     pub draft: DraftState,
     pub duel: ArenaDuel,
 }
 
 impl ArenaState {
-    pub fn new(seed: u64) -> ArenaState {
+    pub fn for_capture(seed: u64, target: CaptureTarget) -> ArenaState {
         let draft = DraftState::new(seed);
-        let duel = ArenaDuel::new(seed, SpellId::Fireball, SpellId::RingOfIce, None);
+        let duel = ArenaDuel::for_capture(
+            seed,
+            target.attacker,
+            target.defender,
+            SpellId::Fireball,
+            SpellId::RingOfIce,
+            None,
+        );
         ArenaState {
+            target,
             phase: ArenaPhase::Draft,
             draft,
             duel,
@@ -42,6 +70,10 @@ impl ArenaState {
 
     pub fn is_playing(&self) -> bool {
         self.phase == ArenaPhase::Playing
+    }
+
+    pub fn outcome(&self) -> DuelOutcome {
+        self.duel.outcome
     }
 
     pub fn tick(&mut self, input: DuelInput, dt: f32) {
@@ -54,92 +86,76 @@ impl ArenaState {
             }
             ArenaPhase::Playing => {
                 let _ = self.duel.step_frame(input, dt);
+                if self.duel.outcome != DuelOutcome::Ongoing {
+                    self.phase = ArenaPhase::Result;
+                }
             }
-            ArenaPhase::Spellbook | ArenaPhase::Paused => {}
+            ArenaPhase::Paused | ArenaPhase::Result => {}
         }
-    }
-
-    pub fn toggle_spellbook(&mut self) {
-        self.phase = match self.phase {
-            ArenaPhase::Playing => ArenaPhase::Spellbook,
-            ArenaPhase::Spellbook => ArenaPhase::Playing,
-            other => other,
-        };
     }
 
     pub fn toggle_pause(&mut self) {
         self.phase = match self.phase {
             ArenaPhase::Playing => ArenaPhase::Paused,
-            ArenaPhase::Paused | ArenaPhase::Spellbook => ArenaPhase::Playing,
-            ArenaPhase::Draft => ArenaPhase::Draft,
+            ArenaPhase::Paused => ArenaPhase::Playing,
+            other => other,
         };
     }
 
-    pub fn skip_draft(&mut self) {
-        if self.phase == ArenaPhase::Draft {
-            self.draft.finish_immediately();
-            self.start_duel_from_draft();
+    /// Completes any remaining draft rounds by auto-picking card 0.
+    pub fn auto_pick_remaining(&mut self) {
+        while !self.draft.is_done() {
+            let _ = self.draft.pick(0);
         }
+        self.start_duel_from_draft();
     }
 
-    pub fn reset_duel(&mut self) {
-        self.duel.reset();
-        self.phase = ArenaPhase::Playing;
-    }
-
-    /// Handles a tap/click on arena UI overlays or top-bar buttons.
-    /// Returns `true` when the user asks to leave back to the main menu.
-    pub fn press_ui(&mut self, screen: Size, at: Point) -> bool {
+    /// Handles a tap/click on arena overlays or top-bar buttons.
+    pub fn press_ui(&mut self, screen: Size, at: Point) -> ArenaAction {
         match self.phase {
             ArenaPhase::Draft => {
                 let layout = DraftLayout::new(screen);
                 if layout.skip_btn.contains(at) {
-                    self.skip_draft();
+                    self.auto_pick_remaining();
                 } else if let Some(idx) = layout.card_at(at) {
                     self.draft.pick(idx);
                     if self.draft.is_done() {
                         self.start_duel_from_draft();
                     }
                 }
-                false
+                ArenaAction::Stay
             }
             ArenaPhase::Playing => {
                 let layout = ArenaHudLayout::new(screen);
-                if layout.menu_btn.contains(at) {
-                    return true;
+                if layout.cancel_btn.contains(at) {
+                    return ArenaAction::Cancel;
                 }
                 if layout.pause_btn.contains(at) {
                     self.phase = ArenaPhase::Paused;
-                } else if layout.reset_btn.contains(at) {
-                    self.duel.reset();
-                } else if layout.spells_btn.contains(at) {
-                    self.phase = ArenaPhase::Spellbook;
                 }
-                false
-            }
-            ArenaPhase::Spellbook => {
-                let layout = SpellbookLayout::new(screen);
-                match layout.action_at(at) {
-                    Some(SpellbookAction::Close) => self.phase = ArenaPhase::Playing,
-                    Some(SpellbookAction::ClearBoosts) => self.duel.clear_boosts(),
-                    Some(SpellbookAction::Equip(spell)) => self.duel.set_spell(spell),
-                    Some(SpellbookAction::ApplyBoost(card)) => self.duel.apply_boost(card),
-                    None => {}
-                }
-                false
+                ArenaAction::Stay
             }
             ArenaPhase::Paused => {
                 let layout = PauseLayout::new(screen);
                 if layout.resume_btn.contains(at) {
                     self.phase = ArenaPhase::Playing;
-                } else if layout.spells_btn.contains(at) {
-                    self.phase = ArenaPhase::Spellbook;
-                } else if layout.reset_btn.contains(at) {
-                    self.reset_duel();
-                } else if layout.exit_btn.contains(at) {
-                    return true;
+                    ArenaAction::Stay
+                } else if layout.cancel_btn.contains(at) {
+                    ArenaAction::Cancel
+                } else {
+                    ArenaAction::Stay
                 }
-                false
+            }
+            ArenaPhase::Result => {
+                let layout = ResultLayout::new(screen);
+                if layout.continue_btn.contains(at) {
+                    ArenaAction::Finish {
+                        target: self.target,
+                        outcome: self.duel.outcome,
+                    }
+                } else {
+                    ArenaAction::Stay
+                }
             }
         }
     }

@@ -21,8 +21,8 @@ pub use cards::{
     DRAFT_SECONDS,
 };
 pub use duel::{
-    ActiveBeam, ActiveEffect, ActiveProjectile, ArenaDuel, EffectKind, Enemy, EnemyKind,
-    ForcePullState, SimEvent,
+    ActiveBeam, ActiveEffect, ActiveProjectile, ArenaDuel, DuelOutcome, EffectKind, Enemy,
+    EnemyKind, ForcePullState, SimEvent,
 };
 pub use level::{Arena, Block, BlockKind};
 pub use runner::{MoveEvent, MoveInput, Runner, RunnerModifiers};

@@ -11,6 +11,7 @@ on:
         options:
           - rage-bait-simulator
           - holll
+          - gfx-testbed
 
 permissions:
   contents: read
@@ -85,6 +86,8 @@ jobs:
         id: build
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          # Rust leaves NEON off for armv7. The NDK already enables it for raylib's C code.
+          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS: ${{ inputs.game == 'gfx-testbed' && '-C target-feature=+neon' || '' }}
         run: python3 scripts/android_build.py build --game "$GAME"
 
       - name: Upload debug APK

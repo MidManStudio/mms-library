@@ -1,0 +1,10 @@
+package = "gfx-testbed"
+lib = "gfx_testbed"
+manifest = "gfx-testbed/android/AndroidManifest.xml"
+rust_target = "armv7-linux-androideabi"
+min_api = 29
+raylib_ref = "6.0"
+keystore = "build/android/gfx-testbed/debug.keystore"
+keystore_alias = "gfx-testbed-debug"
+keystore_cache_key = "gfx-testbed-android-debug-keystore-v1"
+keystore_dname = "CN=Gfx Testbed Debug,O=MidManStudio,C=US"

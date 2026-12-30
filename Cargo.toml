@@ -1,5 +1,5 @@
 [workspace]
-members = ["rage-bait-simulator", "holll"]
+members = ["rage-bait-simulator", "holll", "gfx-testbed"]
 resolver = "2"
 
 [workspace.package]

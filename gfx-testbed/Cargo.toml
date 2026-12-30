@@ -1,0 +1,27 @@
+[package]
+name = "gfx-testbed"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[lib]
+name = "gfx_testbed"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# OpenGL ES 2.0 on desktop, to run the phone's shader path locally.
+gles = ["sola-raylib/opengl_es_20"]
+
+[dependencies]
+# Same revision as holll, so the workspace builds one copy.
+mid-math = { git = "https://github.com/Mid-D-Man/mid-engine", rev = "6fae858f1d7385c0c84d6494275f2124a54d2d04" }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+sola-raylib = "=6.4.1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+sola-raylib = { version = "=6.4.1", features = ["nobuild"] }
+
+[build-dependencies]
+cc = "1.2"
+cmake = "0.1"

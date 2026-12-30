@@ -11,6 +11,8 @@ coupling game implementations.
   scaffold.
 - [Holll](holll/README.md) - two-player center-hole board game for desktop and
   Android.
+- [Gfx Testbed](gfx-testbed/README.md) - graphics stress test for low-end
+  Android phones.
 
 ## Repository commands
 

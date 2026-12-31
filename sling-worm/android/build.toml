@@ -1,0 +1,10 @@
+package = "sling-worm"
+lib = "sling_worm"
+manifest = "sling-worm/android/AndroidManifest.xml"
+rust_target = "armv7-linux-androideabi"
+min_api = 29
+raylib_ref = "6.0"
+keystore = "build/android/sling-worm/debug.keystore"
+keystore_alias = "sling-worm-debug"
+keystore_cache_key = "sling-worm-android-debug-keystore-v1"
+keystore_dname = "CN=Sling Worm Debug,O=MidManStudio,C=US"

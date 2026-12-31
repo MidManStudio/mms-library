@@ -1,0 +1,94 @@
+// ============================================================================
+// NOTICE: Full documentation, design decisions, and fix history for this file
+// live in docs/sling-worm.md, section "ubel/sling_rules.ubl"
+// ============================================================================
+// Pure @tier(low) gameplay balance rules for Sling Worm.
+// Every function compiles via `ubel-llvm emit` to `@ubel_<name>` symbols so
+// Rust links them directly on Android ARMv7 (`--ptr-bits 32 --long-bits 32`).
+//
+// Fruit kind ids:
+//   0 = Watermelon (heavy, strong boost)
+//   1 = Orange     (balanced)
+//   2 = Kiwi       (quick zip)
+//   3 = Berry      (tiny, fast chain)
+//   4 = Rotten     (hostile rival worm hazard)
+//   5 = Explosive  (bomb hazard)
+
+@tier(low) {
+fn sw_boost_for_fruit(kind: i32) float {
+    if kind == 0 {
+        return 1.32f
+    } elif kind == 1 {
+        return 1.18f
+    } elif kind == 2 {
+        return 1.24f
+    } elif kind == 3 {
+        return 1.08f
+    }
+    return 1.0f
+}
+
+fn sw_midair_power(charges_used: i32) float {
+    if charges_used <= 0 {
+        return 0.78f
+    } elif charges_used == 1 {
+        return 0.54f
+    } elif charges_used == 2 {
+        return 0.30f
+    }
+    return 0.0f
+}
+
+fn sw_combo_score(combo: i32, rush_active: bool, is_slice: bool) i32 {
+    let mut base: i32 = 10
+    if is_slice {
+        base = 25
+    }
+    let mut mult: i32 = combo
+    if mult < 1 {
+        mult = 1
+    }
+    if mult > 12 {
+        mult = 12
+    }
+    let mut total: i32 = base * mult
+    if rush_active {
+        total = total * 2
+    }
+    return total
+}
+
+fn sw_rush_gain(is_slice: bool, is_coin: bool) float {
+    if is_slice {
+        return 0.16f
+    } elif is_coin {
+        return 0.07f
+    }
+    return 0.06f
+}
+
+fn sw_timescale_for_aim(aim_held: bool, slowmo_left: float) float {
+    if aim_held && slowmo_left > 0.0f {
+        return 0.25f
+    }
+    return 1.0f
+}
+
+fn sw_spawn_interval(height_m: float, rush_active: bool) float {
+    let mut step: float = height_m * 0.0022f
+    if step > 0.58f {
+        step = 0.58f
+    }
+    let mut interval: float = 1.08f - step
+    if rush_active {
+        interval = interval * 0.68f
+    }
+    if interval < 0.34f {
+        return 0.34f
+    }
+    return interval
+}
+}
+
+fn main() void {
+}

@@ -1,0 +1,77 @@
+// ============================================================================
+// NOTICE: Full documentation, design decisions, and fix history for this file
+// live in docs/sling-worm.md, section "tests/mid_engine_stdlib/ecs_handle.ubl"
+// ============================================================================
+// Experimental mid-engine ECS handle wrappers for Ubel Stratum (@tier(low)).
+// Mirrors crates/ubel_llvm/engine/world_lifecycle.ubl against Mid-D-Man/mid-engine.
+
+extern type World
+
+@link("mid_ecs")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+extern fn mid_ecs_world_new() World
+extern fn mid_ecs_world_free(w: World)
+extern fn mid_ecs_world_spawn(w: World) u64
+extern fn mid_ecs_world_despawn(w: World, entity: u64) i32
+extern fn mid_ecs_world_is_alive(w: World, entity: u64) bool
+extern fn mid_ecs_world_entity_count(w: World) usize
+extern fn mid_ecs_world_change_tick(w: World) u32
+extern fn mid_ecs_world_increment_change_tick(w: World) u32
+extern fn mid_ecs_world_set_parent(w: World, child: u64, parent: u64) i32
+extern fn mid_ecs_world_children(w: World, parent: u64, out_buf: Ptr<u64>, out_buf_capacity: usize) i32
+extern fn mid_ecs_world_parent(w: World, child: u64, out_parent: Ptr<u64>) i32
+
+@tier(low) {
+fn ecs_new() World {
+    return unsafe { mid_ecs_world_new() }
+}
+
+fn ecs_free(w: World) void {
+    unsafe { mid_ecs_world_free(w) }
+}
+
+fn ecs_spawn(w: World) u64 {
+    return unsafe { mid_ecs_world_spawn(w) }
+}
+
+fn ecs_despawn(w: World, entity: u64) i32 {
+    return unsafe { mid_ecs_world_despawn(w, entity) }
+}
+
+fn ecs_alive(w: World, entity: u64) bool {
+    return unsafe { mid_ecs_world_is_alive(w, entity) }
+}
+
+fn ecs_count(w: World) usize {
+    return unsafe { mid_ecs_world_entity_count(w) }
+}
+
+fn ecs_set_parent(w: World, child: u64, parent: u64) i32 {
+    return unsafe { mid_ecs_world_set_parent(w, child, parent) }
+}
+
+fn ecs_child_count(w: World, parent: u64) i32 {
+    return unsafe { mid_ecs_world_children(w, parent, 0 as Ptr<u64>, 0) }
+}
+
+fn ecs_children_into(w: World, parent: u64, ids: List<u64>, room: usize) i32 {
+    return unsafe { mid_ecs_world_children(w, parent, ids.as_ptr(), room) }
+}
+
+fn ecs_parent_into(w: World, child: u64, out: List<u64>) i32 {
+    return unsafe { mid_ecs_world_parent(w, child, out.as_ptr()) }
+}
+}
+
+fn main() void {
+    let w = ecs_new()
+    let a = ecs_spawn(w)
+    let b = ecs_spawn(w)
+    let status = ecs_set_parent(w, b, a)
+    println($"ecs alive={ecs_alive(w, b)} count={ecs_count(w)} children={ecs_child_count(w, a)} status={status}")
+    ecs_free(w)
+}

@@ -1,0 +1,47 @@
+// ============================================================================
+// NOTICE: Full documentation, design decisions, and fix history for this file
+// live in docs/sling-worm.md, section "tests/mid_engine_stdlib/sling_worm_smoke.ubl"
+// ============================================================================
+// Combined smoke check tying mid-ecs world lifecycle and jiggle_core ABI v2 together.
+
+extern type World
+
+@link("mid_ecs")
+@link("jiggle_core")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+extern fn mid_ecs_world_new() World
+extern fn mid_ecs_world_free(w: World)
+extern fn mid_ecs_world_spawn(w: World) u64
+extern fn mid_ecs_world_entity_count(w: World) usize
+extern fn jgl_abi_version() i32
+extern fn jgl_struct_size(kind: i32) i32
+
+@tier(low) {
+fn check_world() usize {
+    let w = unsafe { mid_ecs_world_new() }
+    let e1 = unsafe { mid_ecs_world_spawn(w) }
+    let e2 = unsafe { mid_ecs_world_spawn(w) }
+    let n = unsafe { mid_ecs_world_entity_count(w) }
+    let alive = e1 != e2
+    unsafe { mid_ecs_world_free(w) }
+    if alive {
+        return n
+    }
+    return 0
+}
+
+fn check_jiggle() bool {
+    let abi = unsafe { jgl_abi_version() }
+    let def_sz = unsafe { jgl_struct_size(1) }
+    let args_sz = unsafe { jgl_struct_size(8) }
+    return abi == 2 && def_sz == 80 && args_sz == 112
+}
+}
+
+fn main() void {
+    println($"mid_ecs count={check_world()} jiggle_ok={check_jiggle()}")
+}

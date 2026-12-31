@@ -1,0 +1,40 @@
+// ============================================================================
+// NOTICE: Full documentation, design decisions, and fix history for this file
+// live in docs/sling-worm.md, section "tests/mid_engine_stdlib/jiggle_abi.ubl"
+// ============================================================================
+// Experimental jiggle_core C ABI bindings for Ubel Stratum (@tier(low)).
+// Matches rust_lib/jiggle_core/src/ffi/mod.rs in MidManStudio/unity-chem-sim (ABI v2).
+
+@link("jiggle_core")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+extern fn jgl_abi_version() i32
+extern fn jgl_library_version(buffer: Ptr<u8>, capacity: i32) i32
+extern fn jgl_last_error(buffer: Ptr<u8>, capacity: i32) i32
+extern fn jgl_struct_size(kind: i32) i32
+extern fn jgl_layout_probe(kind: i32, buffer: Ptr<u8>, capacity: i32) i32
+extern fn jgl_step_rigs(cfg: Ptr<u8>, args: Ptr<u8>, first: u32, count: u32) i32
+extern fn jgl_resolve_rigs(cfg: Ptr<u8>, args: Ptr<u8>, first: u32, count: u32) i32
+
+@tier(low) {
+fn jgl_version_abi() i32 {
+    return unsafe { jgl_abi_version() }
+}
+
+fn jgl_size_of_kind(kind: i32) i32 {
+    return unsafe { jgl_struct_size(kind) }
+}
+
+fn jgl_probe_into(kind: i32, buf: List<u8>) i32 {
+    return unsafe { jgl_layout_probe(kind, buf.as_ptr(), buf.len() as i32) }
+}
+}
+
+fn main() void {
+    println($"jiggle_core ABI={jgl_version_abi()}")
+    println($"sizes: def={jgl_size_of_kind(1)} state={jgl_size_of_kind(2)} rig={jgl_size_of_kind(3)} cfg={jgl_size_of_kind(4)}")
+    println($"sizes: col={jgl_size_of_kind(5)} fld={jgl_size_of_kind(6)} out={jgl_size_of_kind(7)} args={jgl_size_of_kind(8)}")
+}

@@ -1,0 +1,29 @@
+# ============================================================================
+# NOTICE: Full documentation, design decisions, and fix history for this file
+# live in docs/sling-worm.md, section "Cargo.toml"
+# ============================================================================
+[package]
+name = "sling-worm"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+name = "sling_worm"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Same revision as holll and gfx-testbed so the workspace builds one copy.
+mid-math = { git = "https://github.com/Mid-D-Man/mid-engine", rev = "6fae858f1d7385c0c84d6494275f2124a54d2d04" }
+# Zero-dependency Verlet chain and coupling solver from MidManStudio/unity-chem-sim.
+jiggle_core = { git = "https://github.com/MidManStudio/unity-chem-sim", rev = "ba8343d5cadad22c8d17b4eff92f40aa81e8bb19" }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+sola-raylib = "=6.4.1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+sola-raylib = { version = "=6.4.1", features = ["nobuild"] }
+
+[build-dependencies]
+cc = "1.2"
+cmake = "0.1"

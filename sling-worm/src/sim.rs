@@ -402,13 +402,17 @@ impl GameSim {
     }
 
     fn step_ambient_fruits(&mut self, dt: f32) {
+        let mut splashes = Vec::new();
         for f in &mut self.fruits {
             f.pos += f.vel * dt;
             f.rot += 0.7 * dt;
             if f.pos.y > BLENDER_TOP_Y {
-                self.spawn_burst(Vec2::new(f.pos.x, BLENDER_TOP_Y), fruit_color(f.kind), 8);
+                splashes.push((f.pos.x, fruit_color(f.kind)));
                 f.pos.y = -40.0;
             }
+        }
+        for (x, color) in splashes {
+            self.spawn_burst(Vec2::new(x, BLENDER_TOP_Y), color, 8);
         }
     }
 
@@ -469,7 +473,10 @@ impl GameSim {
     fn step_fruits(&mut self, dt: f32) {
         let worm_pos = self.worm_pos;
         let worm_speed = self.worm_vel.length();
+        let worm_vel = self.worm_vel;
         let worm_free = matches!(self.worm_state, WormState::FreeFall);
+        let is_rush = self.is_rush();
+        let last_fruit_id = self.last_fruit_id;
         let mut to_slice: Vec<(u32, Vec2)> = Vec::new();
         let mut cling_target: Option<(u32, f32)> = None;
         let mut hazard_hit: Option<&'static str> = None;
@@ -496,20 +503,20 @@ impl GameSim {
                 f.wobble_vel += 3.5;
             }
 
-            if worm_free && Some(f.id) != self.last_fruit_id {
+            if worm_free && Some(f.id) != last_fruit_id {
                 let d = worm_pos.distance(f.pos);
                 if d < f.radius + WORM_HEAD_RADIUS * 0.82 {
                     if f.kind.is_hazard() {
-                        if self.is_rush() {
-                            to_slice.push((f.id, self.worm_vel * 0.4));
+                        if is_rush {
+                            to_slice.push((f.id, worm_vel * 0.4));
                         } else {
                             hazard_hit = Some(match f.kind {
                                 FruitKind::Explosive => "Boom! Explosive fruit!",
                                 _ => "Chomped by a rival worm!",
                             });
                         }
-                    } else if worm_speed >= SLICE_SPEED || self.is_rush() {
-                        to_slice.push((f.id, self.worm_vel * 0.35));
+                    } else if worm_speed >= SLICE_SPEED || is_rush {
+                        to_slice.push((f.id, worm_vel * 0.35));
                     } else {
                         cling_target = Some((f.id, rules::boost_for_fruit(f.kind.id())));
                         f.wobble_vel += 5.0;
@@ -724,16 +731,18 @@ impl GameSim {
     fn push_fruit(&mut self, kind: FruitKind, pos: Vec2, vel: Vec2) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
+        let rot = self.rand01() * 6.28;
+        let rival_phase = self.rand01() * 6.28;
         self.fruits.push(Fruit {
             id,
             kind,
             pos,
             vel,
             radius: kind.radius(),
-            rot: self.rand01() * 6.28,
+            rot,
             wobble: 0.0,
             wobble_vel: 0.0,
-            rival_phase: self.rand01() * 6.28,
+            rival_phase,
             sliced: false,
         });
         id
@@ -775,10 +784,11 @@ impl GameSim {
             let ang = self.rand01() * std::f32::consts::TAU;
             let spd = 90.0 + self.rand01() * 260.0;
             let max_life = 0.35 + self.rand01() * 0.45;
+            let radius = 4.0 + self.rand01() * 6.0;
             self.particles.push(Particle {
                 pos,
                 vel: Vec2::new(ang.cos() * spd, ang.sin() * spd - 60.0),
-                radius: 4.0 + self.rand01() * 6.0,
+                radius,
                 life: max_life,
                 max_life,
                 color,

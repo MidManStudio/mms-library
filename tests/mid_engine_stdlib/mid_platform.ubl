@@ -1,0 +1,69 @@
+// ============================================================================
+// NOTICE: mid-platform FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_platform.ubl)
+// Source: Mid-D-Man/mid-engine crates/mid-platform/src/ffi.rs (9 C exports).
+// Designed as a self-contained Wave 1 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// Scope: Barrier, Once, and deterministic FixedHash.
+// once_call takes a C callback fn pointer (Option<MidPlatformOnceFn>) passed as Ptr<u8>
+// until Ubel LLVM supports exporting Ubel functions as C callbacks.
+
+extern type MidPlatformBarrier
+extern type MidPlatformOnce
+
+@link("mid_platform")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_platform_barrier_new(num_threads: usize) MidPlatformBarrier
+extern fn mid_platform_barrier_free(barrier: MidPlatformBarrier)
+extern fn mid_platform_barrier_wait(barrier: MidPlatformBarrier) bool
+extern fn mid_platform_once_new() MidPlatformOnce
+extern fn mid_platform_once_free(once: MidPlatformOnce)
+extern fn mid_platform_once_call(once: MidPlatformOnce, f: Ptr<u8>, ctx: Ptr<u8>) i32
+extern fn mid_platform_once_is_completed(once: MidPlatformOnce) bool
+extern fn mid_platform_fixed_hash_bytes(data: Ptr<u8>, len: usize, out: Ptr<u64>) i32
+extern fn mid_platform_fixed_hash_u64(value: u64) u64
+
+@tier(low) {
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_null_pointer() i32 {
+        return -1
+    }
+    fn status_internal_panic() i32 {
+        return -2
+    }
+
+    fn barrier_new(num_threads: usize) MidPlatformBarrier {
+        return unsafe { mid_platform_barrier_new(num_threads) }
+    }
+    fn barrier_free(barrier: MidPlatformBarrier) void {
+        unsafe { mid_platform_barrier_free(barrier) }
+    }
+    fn barrier_wait(barrier: MidPlatformBarrier) bool {
+        return unsafe { mid_platform_barrier_wait(barrier) }
+    }
+    fn once_new() MidPlatformOnce {
+        return unsafe { mid_platform_once_new() }
+    }
+    fn once_free(once: MidPlatformOnce) void {
+        unsafe { mid_platform_once_free(once) }
+    }
+    fn once_call(once: MidPlatformOnce, f: Ptr<u8>, ctx: Ptr<u8>) i32 {
+        return unsafe { mid_platform_once_call(once, f, ctx) }
+    }
+    fn once_is_completed(once: MidPlatformOnce) bool {
+        return unsafe { mid_platform_once_is_completed(once) }
+    }
+    fn fixed_hash_bytes(data: Ptr<u8>, len: usize, out: Ptr<u64>) i32 {
+        return unsafe { mid_platform_fixed_hash_bytes(data, len, out) }
+    }
+    fn fixed_hash_u64(value: u64) u64 {
+        return unsafe { mid_platform_fixed_hash_u64(value) }
+    }
+}

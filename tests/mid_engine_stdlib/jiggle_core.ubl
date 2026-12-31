@@ -1,0 +1,103 @@
+// ============================================================================
+// NOTICE: jiggle_core FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/jiggle_core.ubl)
+// Source: MidManStudio/unity-chem-sim rust_lib/jiggle_core/src/ffi/mod.rs (7 C exports, ABI v2).
+// Designed as a self-contained Wave 1 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// Zero-dependency Verlet chain and two-way mass coupling solver (ABI v2).
+// StepConfig and SolverArgs pass as Ptr<u8> buffers verified via struct_size / layout_probe.
+
+@link("jiggle_core")
+
+extern fn jgl_abi_version() i32
+extern fn jgl_library_version(buffer: Ptr<u8>, capacity: i32) i32
+extern fn jgl_last_error(buffer: Ptr<u8>, capacity: i32) i32
+extern fn jgl_struct_size(kind: i32) i32
+extern fn jgl_layout_probe(kind: i32, buffer: Ptr<u8>, capacity: i32) i32
+extern fn jgl_step_rigs(cfg: Ptr<u8>, args: Ptr<u8>, first: u32, count: u32) i32
+extern fn jgl_resolve_rigs(cfg: Ptr<u8>, args: Ptr<u8>, first: u32, count: u32) i32
+
+@tier(low) {
+    fn abi_expected() i32 {
+        return 2
+    }
+    fn status_ok() i32 {
+        return 0
+    }
+    fn err_null() i32 {
+        return -1
+    }
+    fn err_range() i32 {
+        return -2
+    }
+    fn err_panic() i32 {
+        return -3
+    }
+    fn err_bad_rig() i32 {
+        return -4
+    }
+    fn err_arg() i32 {
+        return -5
+    }
+    fn collider_sphere() i32 {
+        return 0
+    }
+    fn collider_capsule() i32 {
+        return 1
+    }
+    fn collider_plane() i32 {
+        return 2
+    }
+    fn collider_box() i32 {
+        return 3
+    }
+    fn collider_inside_sphere() i32 {
+        return 4
+    }
+    fn kind_particle_def() i32 {
+        return 1
+    }
+    fn kind_particle_state() i32 {
+        return 2
+    }
+    fn kind_rig() i32 {
+        return 3
+    }
+    fn kind_step_config() i32 {
+        return 4
+    }
+    fn kind_collider() i32 {
+        return 5
+    }
+    fn kind_field() i32 {
+        return 6
+    }
+    fn kind_particle_out() i32 {
+        return 7
+    }
+    fn kind_solver_args() i32 {
+        return 8
+    }
+
+    fn abi_version() i32 {
+        return unsafe { jgl_abi_version() }
+    }
+    fn library_version(buffer: Ptr<u8>, capacity: i32) i32 {
+        return unsafe { jgl_library_version(buffer, capacity) }
+    }
+    fn last_error(buffer: Ptr<u8>, capacity: i32) i32 {
+        return unsafe { jgl_last_error(buffer, capacity) }
+    }
+    fn struct_size(kind: i32) i32 {
+        return unsafe { jgl_struct_size(kind) }
+    }
+    fn layout_probe(kind: i32, buffer: Ptr<u8>, capacity: i32) i32 {
+        return unsafe { jgl_layout_probe(kind, buffer, capacity) }
+    }
+    fn step_rigs(cfg: Ptr<u8>, args: Ptr<u8>, first: u32, count: u32) i32 {
+        return unsafe { jgl_step_rigs(cfg, args, first, count) }
+    }
+    fn resolve_rigs(cfg: Ptr<u8>, args: Ptr<u8>, first: u32, count: u32) i32 {
+        return unsafe { jgl_resolve_rigs(cfg, args, first, count) }
+    }
+}

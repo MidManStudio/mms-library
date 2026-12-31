@@ -1,0 +1,170 @@
+// ============================================================================
+// NOTICE: mid-log FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_log.ubl)
+// Source: Mid-D-Man/mid-engine crates/mid-log/src/ffi.rs (21 C exports).
+// Designed as a self-contained Wave 1 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// Booleans cross as u8 (0 = false, 1 = true); colors tri-state is i8 (-1 leave, 0 off, 1 on).
+// Message strings cross as NUL-terminated Ptr<u8> (D30 c"..." literals).
+
+@link("mid_log")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_log_init() u8
+extern fn mid_log_init_with_file(path: Ptr<u8>) u8
+extern fn mid_log_init_full_c(log_file: Ptr<u8>, min_level: u8, show_timestamp: u8, show_source_loc: u8, show_module: u8, show_thread: u8, show_frame: u8, colors: i8) u8
+extern fn mid_log_set_min_level(level: u8)
+extern fn mid_log_get_min_level() u8
+extern fn mid_log_set_colors(enabled: u8)
+extern fn mid_log_get_colors() u8
+extern fn mid_log_update_color_c(slot: u8, r: u8, g: u8, b: u8, use_none: u8)
+extern fn mid_log_set_format_flags(show_timestamp: u8, show_source_loc: u8, show_module: u8, show_thread: u8, show_frame: u8)
+extern fn mid_log_set_frame(n: u64)
+extern fn mid_log_get_frame() u64
+extern fn mid_log_set_rate_limit(enabled: u8, window_ms: u32, max_per_window: u32)
+extern fn mid_log_console_init(capacity: u32)
+extern fn mid_log_console_count() u32
+extern fn mid_log_flush()
+extern fn mid_log_shutdown()
+extern fn mid_log_trace_c(tier: u8, msg: Ptr<u8>)
+extern fn mid_log_info_c(tier: u8, msg: Ptr<u8>)
+extern fn mid_log_warn_c(tier: u8, msg: Ptr<u8>)
+extern fn mid_log_error_c(tier: u8, msg: Ptr<u8>)
+extern fn mid_log_fatal_c(tier: u8, msg: Ptr<u8>)
+
+@tier(low) {
+    fn level_trace() i32 {
+        return 0
+    }
+    fn level_info() i32 {
+        return 1
+    }
+    fn level_warn() i32 {
+        return 2
+    }
+    fn level_error() i32 {
+        return 3
+    }
+    fn level_fatal() i32 {
+        return 4
+    }
+    fn tier_low() i32 {
+        return 0
+    }
+    fn tier_mid() i32 {
+        return 1
+    }
+    fn tier_high() i32 {
+        return 2
+    }
+    fn slot_trace() i32 {
+        return 0
+    }
+    fn slot_info() i32 {
+        return 1
+    }
+    fn slot_warn() i32 {
+        return 2
+    }
+    fn slot_error() i32 {
+        return 3
+    }
+    fn slot_fatal() i32 {
+        return 4
+    }
+    fn slot_tier_low() i32 {
+        return 5
+    }
+    fn slot_tier_mid() i32 {
+        return 6
+    }
+    fn slot_tier_high() i32 {
+        return 7
+    }
+    fn slot_timestamp() i32 {
+        return 8
+    }
+    fn slot_source() i32 {
+        return 9
+    }
+    fn slot_module() i32 {
+        return 10
+    }
+    fn slot_thread() i32 {
+        return 11
+    }
+    fn slot_frame() i32 {
+        return 12
+    }
+    fn slot_message() i32 {
+        return 13
+    }
+
+    fn init() u8 {
+        return unsafe { mid_log_init() }
+    }
+    fn init_with_file(path: Ptr<u8>) u8 {
+        return unsafe { mid_log_init_with_file(path) }
+    }
+    fn init_full_c(log_file: Ptr<u8>, min_level: u8, show_timestamp: u8, show_source_loc: u8, show_module: u8, show_thread: u8, show_frame: u8, colors: i8) u8 {
+        return unsafe { mid_log_init_full_c(log_file, min_level, show_timestamp, show_source_loc, show_module, show_thread, show_frame, colors) }
+    }
+    fn set_min_level(level: u8) void {
+        unsafe { mid_log_set_min_level(level) }
+    }
+    fn get_min_level() u8 {
+        return unsafe { mid_log_get_min_level() }
+    }
+    fn set_colors(enabled: u8) void {
+        unsafe { mid_log_set_colors(enabled) }
+    }
+    fn get_colors() u8 {
+        return unsafe { mid_log_get_colors() }
+    }
+    fn update_color_c(slot: u8, r: u8, g: u8, b: u8, use_none: u8) void {
+        unsafe { mid_log_update_color_c(slot, r, g, b, use_none) }
+    }
+    fn set_format_flags(show_timestamp: u8, show_source_loc: u8, show_module: u8, show_thread: u8, show_frame: u8) void {
+        unsafe { mid_log_set_format_flags(show_timestamp, show_source_loc, show_module, show_thread, show_frame) }
+    }
+    fn set_frame(n: u64) void {
+        unsafe { mid_log_set_frame(n) }
+    }
+    fn get_frame() u64 {
+        return unsafe { mid_log_get_frame() }
+    }
+    fn set_rate_limit(enabled: u8, window_ms: u32, max_per_window: u32) void {
+        unsafe { mid_log_set_rate_limit(enabled, window_ms, max_per_window) }
+    }
+    fn console_init(capacity: u32) void {
+        unsafe { mid_log_console_init(capacity) }
+    }
+    fn console_count() u32 {
+        return unsafe { mid_log_console_count() }
+    }
+    fn flush() void {
+        unsafe { mid_log_flush() }
+    }
+    fn shutdown() void {
+        unsafe { mid_log_shutdown() }
+    }
+    fn trace_c(tier: u8, msg: Ptr<u8>) void {
+        unsafe { mid_log_trace_c(tier, msg) }
+    }
+    fn info_c(tier: u8, msg: Ptr<u8>) void {
+        unsafe { mid_log_info_c(tier, msg) }
+    }
+    fn warn_c(tier: u8, msg: Ptr<u8>) void {
+        unsafe { mid_log_warn_c(tier, msg) }
+    }
+    fn error_c(tier: u8, msg: Ptr<u8>) void {
+        unsafe { mid_log_error_c(tier, msg) }
+    }
+    fn fatal_c(tier: u8, msg: Ptr<u8>) void {
+        unsafe { mid_log_fatal_c(tier, msg) }
+    }
+}

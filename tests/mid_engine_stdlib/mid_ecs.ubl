@@ -1,0 +1,425 @@
+// ============================================================================
+// NOTICE: mid-ecs FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_ecs.ubl)
+// Source: Mid-D-Man/mid-engine crates/mid-ecs/src/ffi.rs (90 C exports).
+// Designed as a self-contained Wave 1 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// Covers all 90 C exports: world lifecycle, hierarchy, disabled flags, deferred commands,
+// archetype/component introspection, change ticks and removal tracking, raw spans and writes,
+// resources, JSON queries, entity clone/copy, and fixture builders.
+// Struct pointers (FfiSpan, FfiSpanMut, FfiComponentValue, MidEcsRowFilter, MidEcsMatchedRow)
+// cross as opaque Ptr<u8> until #[repr(C)] struct layout lowers natively in ubel_llvm.
+
+extern type MidEcsWorld
+extern type MidEcsCommands
+
+@link("mid_ecs")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_ecs_world_new() MidEcsWorld
+extern fn mid_ecs_world_free(world: MidEcsWorld)
+extern fn mid_ecs_world_spawn(world: MidEcsWorld) u64
+extern fn mid_ecs_world_despawn(world: MidEcsWorld, entity: u64) i32
+extern fn mid_ecs_world_is_alive(world: MidEcsWorld, entity: u64) bool
+extern fn mid_ecs_world_enable_hierarchy(world: MidEcsWorld) i32
+extern fn mid_ecs_world_set_parent(world: MidEcsWorld, child: u64, parent: u64) i32
+extern fn mid_ecs_world_remove_parent(world: MidEcsWorld, child: u64) i32
+extern fn mid_ecs_world_parent(world: MidEcsWorld, child: u64, out_parent: Ptr<u64>) i32
+extern fn mid_ecs_world_children(world: MidEcsWorld, parent: u64, out_buf: Ptr<u64>, out_buf_capacity: usize) i32
+extern fn mid_ecs_world_clear_children(world: MidEcsWorld, parent: u64) i32
+extern fn mid_ecs_world_despawn_children(world: MidEcsWorld, parent: u64) i32
+extern fn mid_ecs_world_set_disabled(world: MidEcsWorld, entity: u64, disabled: bool) i32
+extern fn mid_ecs_world_set_component_enabled(world: MidEcsWorld, entity: u64, component_id: u32, enabled: bool) i32
+extern fn mid_ecs_world_is_component_enabled(world: MidEcsWorld, entity: u64, component_id: u32, out_enabled: Ptr<bool>) i32
+extern fn mid_ecs_world_is_disabled(world: MidEcsWorld, entity: u64) bool
+extern fn mid_ecs_world_is_effectively_disabled(world: MidEcsWorld, entity: u64) bool
+extern fn mid_ecs_world_entity_count(world: MidEcsWorld) usize
+extern fn mid_ecs_commands_new_for_world(world: MidEcsWorld) MidEcsCommands
+extern fn mid_ecs_commands_free(commands: MidEcsCommands)
+extern fn mid_ecs_commands_len(commands: MidEcsCommands) usize
+extern fn mid_ecs_commands_spawn_count(commands: MidEcsCommands) usize
+extern fn mid_ecs_commands_clear(commands: MidEcsCommands) i32
+extern fn mid_ecs_commands_spawn(commands: MidEcsCommands) i32
+extern fn mid_ecs_commands_spawned_entity(commands: MidEcsCommands, spawn_index: usize, out_entity: Ptr<u64>) i32
+extern fn mid_ecs_commands_despawn(commands: MidEcsCommands, entity: u64) i32
+extern fn mid_ecs_commands_static_component_insert(commands: MidEcsCommands, world: MidEcsWorld, entity: u64, component_id: u32, bytes: Ptr<u8>, len: usize) i32
+extern fn mid_ecs_commands_static_component_insert_spawned(commands: MidEcsCommands, world: MidEcsWorld, spawn_index: usize, component_id: u32, bytes: Ptr<u8>, len: usize) i32
+extern fn mid_ecs_commands_static_component_remove(commands: MidEcsCommands, world: MidEcsWorld, entity: u64, component_id: u32) i32
+extern fn mid_ecs_world_static_component_insert_many(world: MidEcsWorld, entity: u64, values: Ptr<u8>, count: usize) i32
+extern fn mid_ecs_world_static_component_remove_many(world: MidEcsWorld, entity: u64, component_ids: Ptr<u32>, count: usize) i32
+extern fn mid_ecs_commands_static_component_insert_many(commands: MidEcsCommands, world: MidEcsWorld, entity: u64, values: Ptr<u8>, count: usize) i32
+extern fn mid_ecs_commands_static_component_insert_many_spawned(commands: MidEcsCommands, world: MidEcsWorld, spawn_index: usize, values: Ptr<u8>, count: usize) i32
+extern fn mid_ecs_commands_static_component_remove_many(commands: MidEcsCommands, world: MidEcsWorld, entity: u64, component_ids: Ptr<u32>, count: usize) i32
+extern fn mid_ecs_commands_apply(commands: MidEcsCommands, world: MidEcsWorld, out_entities: Ptr<u64>, out_capacity: usize) i32
+extern fn mid_ecs_test_fixture_world_new() MidEcsWorld
+extern fn mid_ecs_test_filter_fixture_world_new() MidEcsWorld
+extern fn mid_ecs_test_resource_fixture_world_new() MidEcsWorld
+extern fn mid_ecs_test_change_fixture_world_new() MidEcsWorld
+extern fn mid_ecs_test_change_fixture_mutate(world: MidEcsWorld) i32
+extern fn mid_ecs_test_write_fixture_world_new() MidEcsWorld
+extern fn mid_ecs_test_toggle_fixture_world_new() MidEcsWorld
+extern fn mid_ecs_world_lookup_ffi_component_id(world: MidEcsWorld, name: Ptr<u8>) u32
+extern fn mid_ecs_world_component_raw_span(world: MidEcsWorld, component_id: u32, out_span: Ptr<u8>) i32
+extern fn mid_ecs_world_component_entity_ids(world: MidEcsWorld, component_id: u32, out_buf: Ptr<u64>, out_buf_capacity: usize) i32
+extern fn mid_ecs_world_lookup_ffi_static_component_id(world: MidEcsWorld, name: Ptr<u8>) u32
+extern fn mid_ecs_world_static_component_raw_span(world: MidEcsWorld, archetype_id: u32, component_id: u32, out_span: Ptr<u8>) i32
+extern fn mid_ecs_world_static_component_entity_ids(world: MidEcsWorld, archetype_id: u32, component_id: u32, out_buf: Ptr<u64>, out_buf_capacity: usize) i32
+extern fn mid_ecs_world_archetypes_with_static_component(world: MidEcsWorld, component_id: u32, out_buf: Ptr<u32>, out_buf_capacity: usize) i32
+extern fn mid_ecs_world_archetypes_matching_static(world: MidEcsWorld, with_ids: Ptr<u32>, with_len: usize, without_ids: Ptr<u32>, without_len: usize, any_of_ids: Ptr<u32>, any_of_len: usize, out_buf: Ptr<u32>, out_buf_capacity: usize) i32
+extern fn mid_ecs_world_archetype_count(world: MidEcsWorld) usize
+extern fn mid_ecs_world_component_type_count(world: MidEcsWorld) usize
+extern fn mid_ecs_world_observer_count(world: MidEcsWorld) usize
+extern fn mid_ecs_world_archetype_row_count(world: MidEcsWorld, archetype_id: u32, out_rows: Ptr<usize>) i32
+extern fn mid_ecs_world_archetype_components(world: MidEcsWorld, archetype_id: u32, out_buf: Ptr<u32>, out_buf_capacity: usize) i32
+extern fn mid_ecs_world_static_component_name(world: MidEcsWorld, component_id: u32, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+extern fn mid_ecs_world_change_tick(world: MidEcsWorld) u32
+extern fn mid_ecs_world_increment_change_tick(world: MidEcsWorld) u32
+extern fn mid_ecs_world_static_component_added_rows(world: MidEcsWorld, archetype_id: u32, component_id: u32, last_run: u32, out_rows: Ptr<u32>, out_capacity: usize) i32
+extern fn mid_ecs_world_static_component_changed_rows(world: MidEcsWorld, archetype_id: u32, component_id: u32, last_run: u32, out_rows: Ptr<u32>, out_capacity: usize) i32
+extern fn mid_ecs_world_static_component_table_changed(world: MidEcsWorld, archetype_id: u32, component_id: u32, last_run: u32) i32
+extern fn mid_ecs_world_static_component_table_added(world: MidEcsWorld, archetype_id: u32, component_id: u32, last_run: u32) i32
+extern fn mid_ecs_world_archetype_structure_changed(world: MidEcsWorld, archetype_id: u32, last_run: u32) i32
+extern fn mid_ecs_world_static_query_since(world: MidEcsWorld, last_run: u32, filter: Ptr<u8>, out_rows: Ptr<u8>, out_capacity: usize) i32
+extern fn mid_ecs_world_static_component_track_removals(world: MidEcsWorld, component_id: u32) i32
+extern fn mid_ecs_world_static_component_tracks_removals(world: MidEcsWorld, component_id: u32) i32
+extern fn mid_ecs_world_static_component_removal_count(world: MidEcsWorld, component_id: u32) i32
+extern fn mid_ecs_world_static_component_removed_since(world: MidEcsWorld, component_id: u32, last_run: u32, out_entities: Ptr<u64>, out_capacity: usize) i32
+extern fn mid_ecs_world_component_track_removals(world: MidEcsWorld, component_id: u32) i32
+extern fn mid_ecs_world_component_tracks_removals(world: MidEcsWorld, component_id: u32) i32
+extern fn mid_ecs_world_component_removal_count(world: MidEcsWorld, component_id: u32) i32
+extern fn mid_ecs_world_component_removed_since(world: MidEcsWorld, component_id: u32, last_run: u32, out_entities: Ptr<u64>, out_capacity: usize) i32
+extern fn mid_ecs_world_trim_removals(world: MidEcsWorld, at_or_before: u32) i32
+extern fn mid_ecs_world_clear_removals(world: MidEcsWorld) i32
+extern fn mid_ecs_world_static_component_raw_span_mut(world: MidEcsWorld, archetype_id: u32, component_id: u32, out_span: Ptr<u8>) i32
+extern fn mid_ecs_world_static_component_row_mut(world: MidEcsWorld, entity: u64, component_id: u32, out_span: Ptr<u8>) i32
+extern fn mid_ecs_world_static_component_write(world: MidEcsWorld, entity: u64, component_id: u32, bytes: Ptr<u8>, len: usize) i32
+extern fn mid_ecs_world_static_component_insert(world: MidEcsWorld, entity: u64, component_id: u32, bytes: Ptr<u8>, len: usize) i32
+extern fn mid_ecs_world_static_component_remove(world: MidEcsWorld, entity: u64, component_id: u32) i32
+extern fn mid_ecs_world_lookup_ffi_resource_id(world: MidEcsWorld, name: Ptr<u8>) u32
+extern fn mid_ecs_world_resource_raw_span(world: MidEcsWorld, resource_id: u32, out_span: Ptr<u8>) i32
+extern fn mid_ecs_world_resource_write(world: MidEcsWorld, resource_id: u32, bytes: Ptr<u8>, len: usize) i32
+extern fn mid_ecs_world_resource_remove(world: MidEcsWorld, resource_id: u32) i32
+extern fn mid_ecs_world_resource_added_since(world: MidEcsWorld, resource_id: u32, last_run: u32) i32
+extern fn mid_ecs_world_resource_changed_since(world: MidEcsWorld, resource_id: u32, last_run: u32) i32
+extern fn mid_ecs_world_query_json(world: MidEcsWorld, spec: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize, err_buf: Ptr<u8>, err_buf_capacity: usize) i32
+extern fn mid_ecs_world_clone_entity(world: MidEcsWorld, source: u64, flags: u32, parent: u64, out_copy: Ptr<u64>, out_skipped: Ptr<u32>, err_buf: Ptr<u8>, err_buf_capacity: usize) i32
+extern fn mid_ecs_world_copy_entities(dst: MidEcsWorld, src: MidEcsWorld, sources: Ptr<u64>, count: usize, flags: u32, parent: u64, out_copies: Ptr<u64>, out_skipped: Ptr<u32>, err_buf: Ptr<u8>, err_buf_capacity: usize) i32
+extern fn mid_ecs_test_reflect_fixture_world_new() MidEcsWorld
+extern fn mid_ecs_test_clone_fixture_world_new() MidEcsWorld
+
+@tier(low) {
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_null_pointer() i32 {
+        return -1
+    }
+    fn status_not_alive() i32 {
+        return -2
+    }
+    fn status_internal_panic() i32 {
+        return -3
+    }
+    fn status_not_found() i32 {
+        return -4
+    }
+    fn status_buffer_too_small() i32 {
+        return -5
+    }
+    fn status_size_mismatch() i32 {
+        return -6
+    }
+    fn status_not_writable() i32 {
+        return -7
+    }
+    fn status_already_present() i32 {
+        return -8
+    }
+    fn status_duplicate() i32 {
+        return -9
+    }
+    fn status_not_tracked() i32 {
+        return -10
+    }
+    fn status_invalid_argument() i32 {
+        return -11
+    }
+    fn status_cycle() i32 {
+        return -12
+    }
+
+    fn world_new() MidEcsWorld {
+        return unsafe { mid_ecs_world_new() }
+    }
+    fn world_free(world: MidEcsWorld) void {
+        unsafe { mid_ecs_world_free(world) }
+    }
+    fn world_spawn(world: MidEcsWorld) u64 {
+        return unsafe { mid_ecs_world_spawn(world) }
+    }
+    fn world_despawn(world: MidEcsWorld, entity: u64) i32 {
+        return unsafe { mid_ecs_world_despawn(world, entity) }
+    }
+    fn world_is_alive(world: MidEcsWorld, entity: u64) bool {
+        return unsafe { mid_ecs_world_is_alive(world, entity) }
+    }
+    fn world_enable_hierarchy(world: MidEcsWorld) i32 {
+        return unsafe { mid_ecs_world_enable_hierarchy(world) }
+    }
+    fn world_set_parent(world: MidEcsWorld, child: u64, parent: u64) i32 {
+        return unsafe { mid_ecs_world_set_parent(world, child, parent) }
+    }
+    fn world_remove_parent(world: MidEcsWorld, child: u64) i32 {
+        return unsafe { mid_ecs_world_remove_parent(world, child) }
+    }
+    fn world_parent(world: MidEcsWorld, child: u64, out_parent: Ptr<u64>) i32 {
+        return unsafe { mid_ecs_world_parent(world, child, out_parent) }
+    }
+    fn world_children(world: MidEcsWorld, parent: u64, out_buf: Ptr<u64>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_children(world, parent, out_buf, out_buf_capacity) }
+    }
+    fn world_clear_children(world: MidEcsWorld, parent: u64) i32 {
+        return unsafe { mid_ecs_world_clear_children(world, parent) }
+    }
+    fn world_despawn_children(world: MidEcsWorld, parent: u64) i32 {
+        return unsafe { mid_ecs_world_despawn_children(world, parent) }
+    }
+    fn world_set_disabled(world: MidEcsWorld, entity: u64, disabled: bool) i32 {
+        return unsafe { mid_ecs_world_set_disabled(world, entity, disabled) }
+    }
+    fn world_set_component_enabled(world: MidEcsWorld, entity: u64, component_id: u32, enabled: bool) i32 {
+        return unsafe { mid_ecs_world_set_component_enabled(world, entity, component_id, enabled) }
+    }
+    fn world_is_component_enabled(world: MidEcsWorld, entity: u64, component_id: u32, out_enabled: Ptr<bool>) i32 {
+        return unsafe { mid_ecs_world_is_component_enabled(world, entity, component_id, out_enabled) }
+    }
+    fn world_is_disabled(world: MidEcsWorld, entity: u64) bool {
+        return unsafe { mid_ecs_world_is_disabled(world, entity) }
+    }
+    fn world_is_effectively_disabled(world: MidEcsWorld, entity: u64) bool {
+        return unsafe { mid_ecs_world_is_effectively_disabled(world, entity) }
+    }
+    fn world_entity_count(world: MidEcsWorld) usize {
+        return unsafe { mid_ecs_world_entity_count(world) }
+    }
+    fn commands_new_for_world(world: MidEcsWorld) MidEcsCommands {
+        return unsafe { mid_ecs_commands_new_for_world(world) }
+    }
+    fn commands_free(commands: MidEcsCommands) void {
+        unsafe { mid_ecs_commands_free(commands) }
+    }
+    fn commands_len(commands: MidEcsCommands) usize {
+        return unsafe { mid_ecs_commands_len(commands) }
+    }
+    fn commands_spawn_count(commands: MidEcsCommands) usize {
+        return unsafe { mid_ecs_commands_spawn_count(commands) }
+    }
+    fn commands_clear(commands: MidEcsCommands) i32 {
+        return unsafe { mid_ecs_commands_clear(commands) }
+    }
+    fn commands_spawn(commands: MidEcsCommands) i32 {
+        return unsafe { mid_ecs_commands_spawn(commands) }
+    }
+    fn commands_spawned_entity(commands: MidEcsCommands, spawn_index: usize, out_entity: Ptr<u64>) i32 {
+        return unsafe { mid_ecs_commands_spawned_entity(commands, spawn_index, out_entity) }
+    }
+    fn commands_despawn(commands: MidEcsCommands, entity: u64) i32 {
+        return unsafe { mid_ecs_commands_despawn(commands, entity) }
+    }
+    fn commands_static_component_insert(commands: MidEcsCommands, world: MidEcsWorld, entity: u64, component_id: u32, bytes: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_ecs_commands_static_component_insert(commands, world, entity, component_id, bytes, len) }
+    }
+    fn commands_static_component_insert_spawned(commands: MidEcsCommands, world: MidEcsWorld, spawn_index: usize, component_id: u32, bytes: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_ecs_commands_static_component_insert_spawned(commands, world, spawn_index, component_id, bytes, len) }
+    }
+    fn commands_static_component_remove(commands: MidEcsCommands, world: MidEcsWorld, entity: u64, component_id: u32) i32 {
+        return unsafe { mid_ecs_commands_static_component_remove(commands, world, entity, component_id) }
+    }
+    fn world_static_component_insert_many(world: MidEcsWorld, entity: u64, values: Ptr<u8>, count: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_insert_many(world, entity, values, count) }
+    }
+    fn world_static_component_remove_many(world: MidEcsWorld, entity: u64, component_ids: Ptr<u32>, count: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_remove_many(world, entity, component_ids, count) }
+    }
+    fn commands_static_component_insert_many(commands: MidEcsCommands, world: MidEcsWorld, entity: u64, values: Ptr<u8>, count: usize) i32 {
+        return unsafe { mid_ecs_commands_static_component_insert_many(commands, world, entity, values, count) }
+    }
+    fn commands_static_component_insert_many_spawned(commands: MidEcsCommands, world: MidEcsWorld, spawn_index: usize, values: Ptr<u8>, count: usize) i32 {
+        return unsafe { mid_ecs_commands_static_component_insert_many_spawned(commands, world, spawn_index, values, count) }
+    }
+    fn commands_static_component_remove_many(commands: MidEcsCommands, world: MidEcsWorld, entity: u64, component_ids: Ptr<u32>, count: usize) i32 {
+        return unsafe { mid_ecs_commands_static_component_remove_many(commands, world, entity, component_ids, count) }
+    }
+    fn commands_apply(commands: MidEcsCommands, world: MidEcsWorld, out_entities: Ptr<u64>, out_capacity: usize) i32 {
+        return unsafe { mid_ecs_commands_apply(commands, world, out_entities, out_capacity) }
+    }
+    fn test_fixture_world_new() MidEcsWorld {
+        return unsafe { mid_ecs_test_fixture_world_new() }
+    }
+    fn test_filter_fixture_world_new() MidEcsWorld {
+        return unsafe { mid_ecs_test_filter_fixture_world_new() }
+    }
+    fn test_resource_fixture_world_new() MidEcsWorld {
+        return unsafe { mid_ecs_test_resource_fixture_world_new() }
+    }
+    fn test_change_fixture_world_new() MidEcsWorld {
+        return unsafe { mid_ecs_test_change_fixture_world_new() }
+    }
+    fn test_change_fixture_mutate(world: MidEcsWorld) i32 {
+        return unsafe { mid_ecs_test_change_fixture_mutate(world) }
+    }
+    fn test_write_fixture_world_new() MidEcsWorld {
+        return unsafe { mid_ecs_test_write_fixture_world_new() }
+    }
+    fn test_toggle_fixture_world_new() MidEcsWorld {
+        return unsafe { mid_ecs_test_toggle_fixture_world_new() }
+    }
+    fn world_lookup_ffi_component_id(world: MidEcsWorld, name: Ptr<u8>) u32 {
+        return unsafe { mid_ecs_world_lookup_ffi_component_id(world, name) }
+    }
+    fn world_component_raw_span(world: MidEcsWorld, component_id: u32, out_span: Ptr<u8>) i32 {
+        return unsafe { mid_ecs_world_component_raw_span(world, component_id, out_span) }
+    }
+    fn world_component_entity_ids(world: MidEcsWorld, component_id: u32, out_buf: Ptr<u64>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_component_entity_ids(world, component_id, out_buf, out_buf_capacity) }
+    }
+    fn world_lookup_ffi_static_component_id(world: MidEcsWorld, name: Ptr<u8>) u32 {
+        return unsafe { mid_ecs_world_lookup_ffi_static_component_id(world, name) }
+    }
+    fn world_static_component_raw_span(world: MidEcsWorld, archetype_id: u32, component_id: u32, out_span: Ptr<u8>) i32 {
+        return unsafe { mid_ecs_world_static_component_raw_span(world, archetype_id, component_id, out_span) }
+    }
+    fn world_static_component_entity_ids(world: MidEcsWorld, archetype_id: u32, component_id: u32, out_buf: Ptr<u64>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_entity_ids(world, archetype_id, component_id, out_buf, out_buf_capacity) }
+    }
+    fn world_archetypes_with_static_component(world: MidEcsWorld, component_id: u32, out_buf: Ptr<u32>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_archetypes_with_static_component(world, component_id, out_buf, out_buf_capacity) }
+    }
+    fn world_archetypes_matching_static(world: MidEcsWorld, with_ids: Ptr<u32>, with_len: usize, without_ids: Ptr<u32>, without_len: usize, any_of_ids: Ptr<u32>, any_of_len: usize, out_buf: Ptr<u32>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_archetypes_matching_static(world, with_ids, with_len, without_ids, without_len, any_of_ids, any_of_len, out_buf, out_buf_capacity) }
+    }
+    fn world_archetype_count(world: MidEcsWorld) usize {
+        return unsafe { mid_ecs_world_archetype_count(world) }
+    }
+    fn world_component_type_count(world: MidEcsWorld) usize {
+        return unsafe { mid_ecs_world_component_type_count(world) }
+    }
+    fn world_observer_count(world: MidEcsWorld) usize {
+        return unsafe { mid_ecs_world_observer_count(world) }
+    }
+    fn world_archetype_row_count(world: MidEcsWorld, archetype_id: u32, out_rows: Ptr<usize>) i32 {
+        return unsafe { mid_ecs_world_archetype_row_count(world, archetype_id, out_rows) }
+    }
+    fn world_archetype_components(world: MidEcsWorld, archetype_id: u32, out_buf: Ptr<u32>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_archetype_components(world, archetype_id, out_buf, out_buf_capacity) }
+    }
+    fn world_static_component_name(world: MidEcsWorld, component_id: u32, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_name(world, component_id, out_buf, out_buf_capacity) }
+    }
+    fn world_change_tick(world: MidEcsWorld) u32 {
+        return unsafe { mid_ecs_world_change_tick(world) }
+    }
+    fn world_increment_change_tick(world: MidEcsWorld) u32 {
+        return unsafe { mid_ecs_world_increment_change_tick(world) }
+    }
+    fn world_static_component_added_rows(world: MidEcsWorld, archetype_id: u32, component_id: u32, last_run: u32, out_rows: Ptr<u32>, out_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_added_rows(world, archetype_id, component_id, last_run, out_rows, out_capacity) }
+    }
+    fn world_static_component_changed_rows(world: MidEcsWorld, archetype_id: u32, component_id: u32, last_run: u32, out_rows: Ptr<u32>, out_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_changed_rows(world, archetype_id, component_id, last_run, out_rows, out_capacity) }
+    }
+    fn world_static_component_table_changed(world: MidEcsWorld, archetype_id: u32, component_id: u32, last_run: u32) i32 {
+        return unsafe { mid_ecs_world_static_component_table_changed(world, archetype_id, component_id, last_run) }
+    }
+    fn world_static_component_table_added(world: MidEcsWorld, archetype_id: u32, component_id: u32, last_run: u32) i32 {
+        return unsafe { mid_ecs_world_static_component_table_added(world, archetype_id, component_id, last_run) }
+    }
+    fn world_archetype_structure_changed(world: MidEcsWorld, archetype_id: u32, last_run: u32) i32 {
+        return unsafe { mid_ecs_world_archetype_structure_changed(world, archetype_id, last_run) }
+    }
+    fn world_static_query_since(world: MidEcsWorld, last_run: u32, filter: Ptr<u8>, out_rows: Ptr<u8>, out_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_static_query_since(world, last_run, filter, out_rows, out_capacity) }
+    }
+    fn world_static_component_track_removals(world: MidEcsWorld, component_id: u32) i32 {
+        return unsafe { mid_ecs_world_static_component_track_removals(world, component_id) }
+    }
+    fn world_static_component_tracks_removals(world: MidEcsWorld, component_id: u32) i32 {
+        return unsafe { mid_ecs_world_static_component_tracks_removals(world, component_id) }
+    }
+    fn world_static_component_removal_count(world: MidEcsWorld, component_id: u32) i32 {
+        return unsafe { mid_ecs_world_static_component_removal_count(world, component_id) }
+    }
+    fn world_static_component_removed_since(world: MidEcsWorld, component_id: u32, last_run: u32, out_entities: Ptr<u64>, out_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_removed_since(world, component_id, last_run, out_entities, out_capacity) }
+    }
+    fn world_component_track_removals(world: MidEcsWorld, component_id: u32) i32 {
+        return unsafe { mid_ecs_world_component_track_removals(world, component_id) }
+    }
+    fn world_component_tracks_removals(world: MidEcsWorld, component_id: u32) i32 {
+        return unsafe { mid_ecs_world_component_tracks_removals(world, component_id) }
+    }
+    fn world_component_removal_count(world: MidEcsWorld, component_id: u32) i32 {
+        return unsafe { mid_ecs_world_component_removal_count(world, component_id) }
+    }
+    fn world_component_removed_since(world: MidEcsWorld, component_id: u32, last_run: u32, out_entities: Ptr<u64>, out_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_component_removed_since(world, component_id, last_run, out_entities, out_capacity) }
+    }
+    fn world_trim_removals(world: MidEcsWorld, at_or_before: u32) i32 {
+        return unsafe { mid_ecs_world_trim_removals(world, at_or_before) }
+    }
+    fn world_clear_removals(world: MidEcsWorld) i32 {
+        return unsafe { mid_ecs_world_clear_removals(world) }
+    }
+    fn world_static_component_raw_span_mut(world: MidEcsWorld, archetype_id: u32, component_id: u32, out_span: Ptr<u8>) i32 {
+        return unsafe { mid_ecs_world_static_component_raw_span_mut(world, archetype_id, component_id, out_span) }
+    }
+    fn world_static_component_row_mut(world: MidEcsWorld, entity: u64, component_id: u32, out_span: Ptr<u8>) i32 {
+        return unsafe { mid_ecs_world_static_component_row_mut(world, entity, component_id, out_span) }
+    }
+    fn world_static_component_write(world: MidEcsWorld, entity: u64, component_id: u32, bytes: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_write(world, entity, component_id, bytes, len) }
+    }
+    fn world_static_component_insert(world: MidEcsWorld, entity: u64, component_id: u32, bytes: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_ecs_world_static_component_insert(world, entity, component_id, bytes, len) }
+    }
+    fn world_static_component_remove(world: MidEcsWorld, entity: u64, component_id: u32) i32 {
+        return unsafe { mid_ecs_world_static_component_remove(world, entity, component_id) }
+    }
+    fn world_lookup_ffi_resource_id(world: MidEcsWorld, name: Ptr<u8>) u32 {
+        return unsafe { mid_ecs_world_lookup_ffi_resource_id(world, name) }
+    }
+    fn world_resource_raw_span(world: MidEcsWorld, resource_id: u32, out_span: Ptr<u8>) i32 {
+        return unsafe { mid_ecs_world_resource_raw_span(world, resource_id, out_span) }
+    }
+    fn world_resource_write(world: MidEcsWorld, resource_id: u32, bytes: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_ecs_world_resource_write(world, resource_id, bytes, len) }
+    }
+    fn world_resource_remove(world: MidEcsWorld, resource_id: u32) i32 {
+        return unsafe { mid_ecs_world_resource_remove(world, resource_id) }
+    }
+    fn world_resource_added_since(world: MidEcsWorld, resource_id: u32, last_run: u32) i32 {
+        return unsafe { mid_ecs_world_resource_added_since(world, resource_id, last_run) }
+    }
+    fn world_resource_changed_since(world: MidEcsWorld, resource_id: u32, last_run: u32) i32 {
+        return unsafe { mid_ecs_world_resource_changed_since(world, resource_id, last_run) }
+    }
+    fn world_query_json(world: MidEcsWorld, spec: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize, err_buf: Ptr<u8>, err_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_query_json(world, spec, out_buf, out_buf_capacity, err_buf, err_buf_capacity) }
+    }
+    fn world_clone_entity(world: MidEcsWorld, source: u64, flags: u32, parent: u64, out_copy: Ptr<u64>, out_skipped: Ptr<u32>, err_buf: Ptr<u8>, err_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_clone_entity(world, source, flags, parent, out_copy, out_skipped, err_buf, err_buf_capacity) }
+    }
+    fn world_copy_entities(dst: MidEcsWorld, src: MidEcsWorld, sources: Ptr<u64>, count: usize, flags: u32, parent: u64, out_copies: Ptr<u64>, out_skipped: Ptr<u32>, err_buf: Ptr<u8>, err_buf_capacity: usize) i32 {
+        return unsafe { mid_ecs_world_copy_entities(dst, src, sources, count, flags, parent, out_copies, out_skipped, err_buf, err_buf_capacity) }
+    }
+    fn test_reflect_fixture_world_new() MidEcsWorld {
+        return unsafe { mid_ecs_test_reflect_fixture_world_new() }
+    }
+    fn test_clone_fixture_world_new() MidEcsWorld {
+        return unsafe { mid_ecs_test_clone_fixture_world_new() }
+    }
+}

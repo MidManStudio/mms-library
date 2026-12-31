@@ -1,0 +1,63 @@
+// ============================================================================
+// NOTICE: mid-name FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_name.ubl)
+// Source: Mid-D-Man/mid-engine crates/mid-name/src/ffi.rs (5 C exports).
+// Designed as a self-contained Wave 1 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// C strings (*const c_char / *mut c_char) cross as Ptr<u8> (D30 c"..." literals).
+// Pass a NULL Ptr<u8> (0 as Ptr<u8>) with capacity 0 to measure byte length first.
+
+extern type MidEcsWorld
+
+@link("mid_name")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_name_set(world: MidEcsWorld, entity: u64, name: Ptr<u8>) i32
+extern fn mid_name_get(world: MidEcsWorld, entity: u64, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+extern fn mid_name_remove(world: MidEcsWorld, entity: u64) i32
+extern fn mid_name_resolve(world: MidEcsWorld, path: Ptr<u8>, out_entity: Ptr<u64>) i32
+extern fn mid_name_path_of(world: MidEcsWorld, entity: u64, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+
+@tier(low) {
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_null_pointer() i32 {
+        return -1
+    }
+    fn status_not_alive() i32 {
+        return -2
+    }
+    fn status_internal_panic() i32 {
+        return -3
+    }
+    fn status_not_found() i32 {
+        return -4
+    }
+    fn status_buffer_too_small() i32 {
+        return -5
+    }
+    fn status_invalid_argument() i32 {
+        return -11
+    }
+
+    fn set(world: MidEcsWorld, entity: u64, name: Ptr<u8>) i32 {
+        return unsafe { mid_name_set(world, entity, name) }
+    }
+    fn get(world: MidEcsWorld, entity: u64, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_name_get(world, entity, out_buf, out_buf_capacity) }
+    }
+    fn remove(world: MidEcsWorld, entity: u64) i32 {
+        return unsafe { mid_name_remove(world, entity) }
+    }
+    fn resolve(world: MidEcsWorld, path: Ptr<u8>, out_entity: Ptr<u64>) i32 {
+        return unsafe { mid_name_resolve(world, path, out_entity) }
+    }
+    fn path_of(world: MidEcsWorld, entity: u64, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_name_path_of(world, entity, out_buf, out_buf_capacity) }
+    }
+}

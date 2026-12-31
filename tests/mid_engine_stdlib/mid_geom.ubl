@@ -1,0 +1,291 @@
+// ============================================================================
+// NOTICE: mid-geom FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_geom.ubl)
+// Source: Mid-D-Man/mid-engine crates/mid-geom/src/ffi_mesh.rs (47 callable C exports)
+//         + crates/mid-geom/src/ffi.rs (44 by-value shape exports cataloged below).
+// Designed as a self-contained Wave 2 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// Struct pointer layouts (all #[repr(C)], pass as Ptr<u8>):
+//   CAABB (32 B):             min CVec3 (0..16), max CVec3 (16..32)
+//   CRay3 (32 B):             origin CVec3 (0..16), direction CVec3 (16..32)
+//   MidMeshHit (48 B):        t f32 (0), point [f32;3] (4), normal [f32;3] (16),
+//                             face u32 (28), triangle u32 (32), barycentric [f32;3] (36)
+//   MidGpuStreamsView:        id u64, version u64, vertex_count usize, index_count usize,
+//                             index_size u32 (2 or 4), _reserved u32,
+//                             positions *f32, normals *f32, uvs *f32, indices *void
+// Note: out-handle params (*mut *mut MidMesh / MidInstances / MidGpuStreams) cross as Ptr<u8>.
+// Matrices are 16 column-major f32 values passed as Ptr<f32>.
+
+extern type MidMesh
+extern type MidInstances
+extern type MidGpuStreams
+
+@link("mid_geom")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_mesh_new_empty() MidMesh
+extern fn mid_mesh_new_grid(size_x: f32, size_z: f32, cells_x: u32, cells_z: u32) MidMesh
+extern fn mid_mesh_new_plane(size_x: f32, size_z: f32) MidMesh
+extern fn mid_mesh_new_cuboid(size_x: f32, size_y: f32, size_z: f32) MidMesh
+extern fn mid_mesh_new_uv_sphere(radius: f32, segments: u32, rings: u32) MidMesh
+extern fn mid_mesh_new_capsule(radius: f32, height: f32, segments: u32, rings: u32) MidMesh
+extern fn mid_mesh_new_cylinder(radius: f32, height: f32, segments: u32, caps: bool) MidMesh
+extern fn mid_mesh_from_triangles(positions: Ptr<f32>, vert_count: usize, indices: Ptr<u32>, index_count: usize, out: Ptr<u8>, err: Ptr<u8>, err_len: usize) i32
+extern fn mid_mesh_from_faces(positions: Ptr<f32>, vert_count: usize, face_offsets: Ptr<u32>, offsets_len: usize, corner_verts: Ptr<u32>, corner_count: usize, out: Ptr<u8>, err: Ptr<u8>, err_len: usize) i32
+extern fn mid_mesh_free(mesh: MidMesh)
+extern fn mid_mesh_clone(mesh: MidMesh) MidMesh
+extern fn mid_mesh_id(mesh: MidMesh) u64
+extern fn mid_mesh_version(mesh: MidMesh) u64
+extern fn mid_mesh_vert_count(mesh: MidMesh) usize
+extern fn mid_mesh_edge_count(mesh: MidMesh) usize
+extern fn mid_mesh_face_count(mesh: MidMesh) usize
+extern fn mid_mesh_corner_count(mesh: MidMesh) usize
+extern fn mid_mesh_copy_positions(mesh: MidMesh, out: Ptr<f32>, cap_verts: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_copy_edges(mesh: MidMesh, out: Ptr<u32>, cap_edges: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_copy_face_offsets(mesh: MidMesh, out: Ptr<u32>, cap: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_copy_corner_verts(mesh: MidMesh, out: Ptr<u32>, cap_corners: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_copy_corner_edges(mesh: MidMesh, out: Ptr<u32>, cap_corners: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_copy_face_normals(mesh: MidMesh, out: Ptr<f32>, cap_faces: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_copy_vertex_normals(mesh: MidMesh, out: Ptr<f32>, cap_verts: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_copy_corner_normals(mesh: MidMesh, out: Ptr<f32>, cap_corners: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_triangulate(mesh: MidMesh, out_verts: Ptr<u32>, out_faces: Ptr<u32>, cap_tris: usize, count: Ptr<usize>) i32
+extern fn mid_mesh_bounds(mesh: MidMesh, out: Ptr<u8>) i32
+extern fn mid_mesh_surface_area(mesh: MidMesh) f32
+extern fn mid_mesh_signed_volume(mesh: MidMesh) f32
+extern fn mid_mesh_transform(mesh: MidMesh, m: Ptr<f32>) i32
+extern fn mid_mesh_raycast(mesh: MidMesh, ray: Ptr<u8>, max_t: f32, cull_backfaces: bool, out: Ptr<u8>) i32
+extern fn mid_mesh_gpu_streams(mesh: MidMesh, out: Ptr<u8>) i32
+extern fn mid_gpu_streams_view(streams: MidGpuStreams, out: Ptr<u8>) i32
+extern fn mid_gpu_streams_free(streams: MidGpuStreams)
+extern fn mid_instances_new() MidInstances
+extern fn mid_instances_from_matrices(matrices: Ptr<f32>, count: usize, out: Ptr<u8>) i32
+extern fn mid_instances_clone(inst: MidInstances) MidInstances
+extern fn mid_instances_free(inst: MidInstances)
+extern fn mid_instances_id(inst: MidInstances) u64
+extern fn mid_instances_version(inst: MidInstances) u64
+extern fn mid_instances_len(inst: MidInstances) usize
+extern fn mid_instances_push(inst: MidInstances, m: Ptr<f32>, index_out: Ptr<usize>) i32
+extern fn mid_instances_set_transform(inst: MidInstances, index: usize, m: Ptr<f32>) i32
+extern fn mid_instances_clear(inst: MidInstances) i32
+extern fn mid_instances_copy_matrices(inst: MidInstances, out: Ptr<f32>, cap: usize, count: Ptr<usize>) i32
+extern fn mid_instances_visible(inst: MidInstances, local: Ptr<u8>, view_proj: Ptr<f32>, out: Ptr<u32>, cap: usize, count: Ptr<usize>) i32
+extern fn mid_instances_bounds(inst: MidInstances, local: Ptr<u8>, out: Ptr<u8>) i32
+
+@tier(low) {
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_null_pointer() i32 {
+        return -1
+    }
+    fn status_invalid_argument() i32 {
+        return -2
+    }
+    fn status_internal_panic() i32 {
+        return -3
+    }
+    fn status_invalid_mesh() i32 {
+        return -4
+    }
+    fn status_buffer_too_small() i32 {
+        return -5
+    }
+    fn status_out_of_range() i32 {
+        return -6
+    }
+
+    fn mesh_new_empty() MidMesh {
+        return unsafe { mid_mesh_new_empty() }
+    }
+    fn mesh_new_grid(size_x: f32, size_z: f32, cells_x: u32, cells_z: u32) MidMesh {
+        return unsafe { mid_mesh_new_grid(size_x, size_z, cells_x, cells_z) }
+    }
+    fn mesh_new_plane(size_x: f32, size_z: f32) MidMesh {
+        return unsafe { mid_mesh_new_plane(size_x, size_z) }
+    }
+    fn mesh_new_cuboid(size_x: f32, size_y: f32, size_z: f32) MidMesh {
+        return unsafe { mid_mesh_new_cuboid(size_x, size_y, size_z) }
+    }
+    fn mesh_new_uv_sphere(radius: f32, segments: u32, rings: u32) MidMesh {
+        return unsafe { mid_mesh_new_uv_sphere(radius, segments, rings) }
+    }
+    fn mesh_new_capsule(radius: f32, height: f32, segments: u32, rings: u32) MidMesh {
+        return unsafe { mid_mesh_new_capsule(radius, height, segments, rings) }
+    }
+    fn mesh_new_cylinder(radius: f32, height: f32, segments: u32, caps: bool) MidMesh {
+        return unsafe { mid_mesh_new_cylinder(radius, height, segments, caps) }
+    }
+    fn mesh_from_triangles(positions: Ptr<f32>, vert_count: usize, indices: Ptr<u32>, index_count: usize, out: Ptr<u8>, err: Ptr<u8>, err_len: usize) i32 {
+        return unsafe { mid_mesh_from_triangles(positions, vert_count, indices, index_count, out, err, err_len) }
+    }
+    fn mesh_from_faces(positions: Ptr<f32>, vert_count: usize, face_offsets: Ptr<u32>, offsets_len: usize, corner_verts: Ptr<u32>, corner_count: usize, out: Ptr<u8>, err: Ptr<u8>, err_len: usize) i32 {
+        return unsafe { mid_mesh_from_faces(positions, vert_count, face_offsets, offsets_len, corner_verts, corner_count, out, err, err_len) }
+    }
+    fn mesh_free(mesh: MidMesh) void {
+        unsafe { mid_mesh_free(mesh) }
+    }
+    fn mesh_clone(mesh: MidMesh) MidMesh {
+        return unsafe { mid_mesh_clone(mesh) }
+    }
+    fn mesh_id(mesh: MidMesh) u64 {
+        return unsafe { mid_mesh_id(mesh) }
+    }
+    fn mesh_version(mesh: MidMesh) u64 {
+        return unsafe { mid_mesh_version(mesh) }
+    }
+    fn mesh_vert_count(mesh: MidMesh) usize {
+        return unsafe { mid_mesh_vert_count(mesh) }
+    }
+    fn mesh_edge_count(mesh: MidMesh) usize {
+        return unsafe { mid_mesh_edge_count(mesh) }
+    }
+    fn mesh_face_count(mesh: MidMesh) usize {
+        return unsafe { mid_mesh_face_count(mesh) }
+    }
+    fn mesh_corner_count(mesh: MidMesh) usize {
+        return unsafe { mid_mesh_corner_count(mesh) }
+    }
+    fn mesh_copy_positions(mesh: MidMesh, out: Ptr<f32>, cap_verts: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_copy_positions(mesh, out, cap_verts, count) }
+    }
+    fn mesh_copy_edges(mesh: MidMesh, out: Ptr<u32>, cap_edges: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_copy_edges(mesh, out, cap_edges, count) }
+    }
+    fn mesh_copy_face_offsets(mesh: MidMesh, out: Ptr<u32>, cap: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_copy_face_offsets(mesh, out, cap, count) }
+    }
+    fn mesh_copy_corner_verts(mesh: MidMesh, out: Ptr<u32>, cap_corners: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_copy_corner_verts(mesh, out, cap_corners, count) }
+    }
+    fn mesh_copy_corner_edges(mesh: MidMesh, out: Ptr<u32>, cap_corners: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_copy_corner_edges(mesh, out, cap_corners, count) }
+    }
+    fn mesh_copy_face_normals(mesh: MidMesh, out: Ptr<f32>, cap_faces: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_copy_face_normals(mesh, out, cap_faces, count) }
+    }
+    fn mesh_copy_vertex_normals(mesh: MidMesh, out: Ptr<f32>, cap_verts: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_copy_vertex_normals(mesh, out, cap_verts, count) }
+    }
+    fn mesh_copy_corner_normals(mesh: MidMesh, out: Ptr<f32>, cap_corners: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_copy_corner_normals(mesh, out, cap_corners, count) }
+    }
+    fn mesh_triangulate(mesh: MidMesh, out_verts: Ptr<u32>, out_faces: Ptr<u32>, cap_tris: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_mesh_triangulate(mesh, out_verts, out_faces, cap_tris, count) }
+    }
+    fn mesh_bounds(mesh: MidMesh, out: Ptr<u8>) i32 {
+        return unsafe { mid_mesh_bounds(mesh, out) }
+    }
+    fn mesh_surface_area(mesh: MidMesh) f32 {
+        return unsafe { mid_mesh_surface_area(mesh) }
+    }
+    fn mesh_signed_volume(mesh: MidMesh) f32 {
+        return unsafe { mid_mesh_signed_volume(mesh) }
+    }
+    fn mesh_transform(mesh: MidMesh, m: Ptr<f32>) i32 {
+        return unsafe { mid_mesh_transform(mesh, m) }
+    }
+    fn mesh_raycast(mesh: MidMesh, ray: Ptr<u8>, max_t: f32, cull_backfaces: bool, out: Ptr<u8>) i32 {
+        return unsafe { mid_mesh_raycast(mesh, ray, max_t, cull_backfaces, out) }
+    }
+    fn mesh_gpu_streams(mesh: MidMesh, out: Ptr<u8>) i32 {
+        return unsafe { mid_mesh_gpu_streams(mesh, out) }
+    }
+    fn gpu_streams_view(streams: MidGpuStreams, out: Ptr<u8>) i32 {
+        return unsafe { mid_gpu_streams_view(streams, out) }
+    }
+    fn gpu_streams_free(streams: MidGpuStreams) void {
+        unsafe { mid_gpu_streams_free(streams) }
+    }
+    fn instances_new() MidInstances {
+        return unsafe { mid_instances_new() }
+    }
+    fn instances_from_matrices(matrices: Ptr<f32>, count: usize, out: Ptr<u8>) i32 {
+        return unsafe { mid_instances_from_matrices(matrices, count, out) }
+    }
+    fn instances_clone(inst: MidInstances) MidInstances {
+        return unsafe { mid_instances_clone(inst) }
+    }
+    fn instances_free(inst: MidInstances) void {
+        unsafe { mid_instances_free(inst) }
+    }
+    fn instances_id(inst: MidInstances) u64 {
+        return unsafe { mid_instances_id(inst) }
+    }
+    fn instances_version(inst: MidInstances) u64 {
+        return unsafe { mid_instances_version(inst) }
+    }
+    fn instances_len(inst: MidInstances) usize {
+        return unsafe { mid_instances_len(inst) }
+    }
+    fn instances_push(inst: MidInstances, m: Ptr<f32>, index_out: Ptr<usize>) i32 {
+        return unsafe { mid_instances_push(inst, m, index_out) }
+    }
+    fn instances_set_transform(inst: MidInstances, index: usize, m: Ptr<f32>) i32 {
+        return unsafe { mid_instances_set_transform(inst, index, m) }
+    }
+    fn instances_clear(inst: MidInstances) i32 {
+        return unsafe { mid_instances_clear(inst) }
+    }
+    fn instances_copy_matrices(inst: MidInstances, out: Ptr<f32>, cap: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_instances_copy_matrices(inst, out, cap, count) }
+    }
+    fn instances_visible(inst: MidInstances, local: Ptr<u8>, view_proj: Ptr<f32>, out: Ptr<u32>, cap: usize, count: Ptr<usize>) i32 {
+        return unsafe { mid_instances_visible(inst, local, view_proj, out, cap, count) }
+    }
+    fn instances_bounds(inst: MidInstances, local: Ptr<u8>, out: Ptr<u8>) i32 {
+        return unsafe { mid_instances_bounds(inst, local, out) }
+    }
+}
+
+// ============================================================================
+// Deferred exports (44) — await #[repr(C)] struct-by-value lowering in ubel_llvm.
+// Kept here verbatim as a checklist so zero invalid extern signatures are emitted.
+// ============================================================================
+// extern fn mid_rect_new(min: CVec2, max: CVec2) -> CRect
+// extern fn mid_rect_center(r: CRect) -> CVec2
+// extern fn mid_rect_size(r: CRect) -> CVec2
+// extern fn mid_rect_contains_point(r: CRect, p: CVec2) -> bool
+// extern fn mid_rect_intersects_rect(a: CRect, b: CRect) -> bool
+// extern fn mid_rect_expand_to_include(r: CRect, p: CVec2) -> CRect
+// extern fn mid_rect_merge(a: CRect, b: CRect) -> CRect
+// extern fn mid_circle_new(center: CVec2, radius: f32) -> CCircle
+// extern fn mid_circle_contains_point(c: CCircle, p: CVec2) -> bool
+// extern fn mid_circle_intersects_circle(a: CCircle, b: CCircle) -> bool
+// extern fn mid_circle_intersects_rect(c: CCircle, r: CRect) -> bool
+// extern fn mid_aabb_new(min: CVec3, max: CVec3) -> CAABB
+// extern fn mid_aabb_center(a: CAABB) -> CVec3
+// extern fn mid_aabb_size(a: CAABB) -> CVec3
+// extern fn mid_aabb_surface_area(a: CAABB) -> f32
+// extern fn mid_aabb_contains_point(a: CAABB, p: CVec3) -> bool
+// extern fn mid_aabb_intersects_aabb(a: CAABB, b: CAABB) -> bool
+// extern fn mid_aabb_intersects_sphere(a: CAABB, s: CSphere) -> bool
+// extern fn mid_aabb_merge(a: CAABB, b: CAABB) -> CAABB
+// extern fn mid_aabb_expand(a: CAABB, amount: f32) -> CAABB
+// extern fn mid_aabb_closest_point(a: CAABB, p: CVec3) -> CVec3
+// extern fn mid_sphere_new(center: CVec3, radius: f32) -> CSphere
+// extern fn mid_sphere_contains_point(s: CSphere, p: CVec3) -> bool
+// extern fn mid_sphere_intersects_sphere(a: CSphere, b: CSphere) -> bool
+// extern fn mid_sphere_intersects_aabb(s: CSphere, a: CAABB) -> bool
+// extern fn mid_sphere_signed_distance(s: CSphere, p: CVec3) -> f32
+// extern fn mid_sphere_bounding_aabb(s: CSphere) -> CAABB
+// extern fn mid_capsule_new(base: CVec3, tip: CVec3, radius: f32) -> CCapsule
+// extern fn mid_capsule_contains_point(c: CCapsule, p: CVec3) -> bool
+// extern fn mid_capsule_intersects_sphere(c: CCapsule, s: CSphere) -> bool
+// extern fn mid_capsule_intersects_capsule(a: CCapsule, b: CCapsule) -> bool
+// extern fn mid_plane_from_normal_point(n: CVec3, p: CVec3) -> CPlane
+// extern fn mid_plane_signed_distance(pl: CPlane, p: CVec3) -> f32
+// extern fn mid_plane_project_point(pl: CPlane, p: CVec3) -> CVec3
+// extern fn mid_ray3_at(r: CRay3, t: f32) -> CVec3
+// extern fn mid_ray3_intersects_sphere(r: CRay3, s: CSphere) -> f32
+// extern fn mid_ray3_intersects_aabb(r: CRay3, a: CAABB) -> f32
+// extern fn mid_ray3_intersects_plane(r: CRay3, pl: CPlane) -> f32
+// extern fn mid_transform_identity() -> CTransform
+// extern fn mid_transform_transform_point(t: CTransform, p: CVec3) -> CVec3
+// extern fn mid_transform_transform_vector(t: CTransform, v: CVec3) -> CVec3
+// extern fn mid_transform_inverse_transform_point(t: CTransform, p: CVec3) -> CVec3
+// extern fn mid_transform_to_mat4(t: CTransform) -> CMat4
+// extern fn mid_transform_compose(parent: CTransform, child: CTransform) -> CTransform

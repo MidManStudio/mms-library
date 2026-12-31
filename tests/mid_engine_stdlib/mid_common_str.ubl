@@ -1,0 +1,173 @@
+// ============================================================================
+// NOTICE: mid-common string FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_common_str.ubl)
+// Source: Mid-D-Man/mid-engine crates/mid-common/src/ffi/string.rs (33 callable + 6 deferred C exports).
+// Designed as a self-contained Wave 2 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// LINKING NOTE: crates/mid-common/Cargo.toml currently declares crate-type = ["lib"]
+// (no cdylib/staticlib yet). Link through a wrapper staticlib/cdylib that re-exports
+// mid-common or add staticlib/cdylib to mid-common/Cargo.toml before direct Ubel linking.
+// Struct pointer layouts (all #[repr(C)], pass as Ptr<u8>):
+//   CFixedStr32:   buf [u8; 32] (0..32),  len usize
+//   CFixedStr64:   buf [u8; 64] (0..64),  len usize
+//   CFixedStr256:  buf [u8; 256] (0..256), len usize
+//   CSearchResult: index u32 (0), score u32 (4)
+// In mid_split_name_number / mid_uniquename, delim crosses as u8 (c_char on ARMv7 Android; e.g. 46='.', 95='_').
+// In mid_uniquename, is_taken is a C callback fn pointer (*const c_char, *mut c_void) -> bool
+// passed as Ptr<u8> until Ubel LLVM supports exporting Ubel functions as C callbacks.
+
+extern type MidStringSearch
+
+@link("mid_common")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_fixed_str32_push_str(dst: Ptr<u8>, s: Ptr<u8>) usize
+extern fn mid_fixed_str32_set(dst: Ptr<u8>, s: Ptr<u8>) usize
+extern fn mid_fixed_str32_clear(dst: Ptr<u8>)
+extern fn mid_fixed_str32_as_ptr(dst: Ptr<u8>) Ptr<u8>
+extern fn mid_fixed_str32_len(dst: Ptr<u8>) usize
+extern fn mid_fixed_str32_is_empty(dst: Ptr<u8>) bool
+extern fn mid_fixed_str32_is_full(dst: Ptr<u8>) bool
+extern fn mid_fixed_str64_push_str(dst: Ptr<u8>, s: Ptr<u8>) usize
+extern fn mid_fixed_str64_set(dst: Ptr<u8>, s: Ptr<u8>) usize
+extern fn mid_fixed_str64_clear(dst: Ptr<u8>)
+extern fn mid_fixed_str64_as_ptr(dst: Ptr<u8>) Ptr<u8>
+extern fn mid_fixed_str64_len(dst: Ptr<u8>) usize
+extern fn mid_fixed_str64_is_empty(dst: Ptr<u8>) bool
+extern fn mid_fixed_str64_is_full(dst: Ptr<u8>) bool
+extern fn mid_fixed_str256_push_str(dst: Ptr<u8>, s: Ptr<u8>) usize
+extern fn mid_fixed_str256_set(dst: Ptr<u8>, s: Ptr<u8>) usize
+extern fn mid_fixed_str256_clear(dst: Ptr<u8>)
+extern fn mid_fixed_str256_as_ptr(dst: Ptr<u8>) Ptr<u8>
+extern fn mid_fixed_str256_len(dst: Ptr<u8>) usize
+extern fn mid_fixed_str256_is_empty(dst: Ptr<u8>) bool
+extern fn mid_fixed_str256_is_full(dst: Ptr<u8>) bool
+extern fn mid_flip_side_name(name: Ptr<u8>, out: Ptr<u8>, out_len: usize) usize
+extern fn mid_split_name_number(name: Ptr<u8>, delim: u8, out_base: Ptr<u8>, out_base_len: usize) u32
+extern fn mid_uniquename(name: Ptr<u8>, delim: u8, is_taken: Ptr<u8>, userdata: Ptr<u8>, out: Ptr<u8>, out_len: usize) usize
+extern fn mid_damerau_levenshtein_distance(a: Ptr<u8>, b: Ptr<u8>) u64
+extern fn mid_fuzzy_match_score(query: Ptr<u8>, full: Ptr<u8>, out_score: Ptr<u64>) bool
+extern fn mid_string_search_create() MidStringSearch
+extern fn mid_string_search_destroy(handle: MidStringSearch)
+extern fn mid_string_search_add(handle: MidStringSearch, name: Ptr<u8>, index: u32, weight: f32)
+extern fn mid_string_search_mark_recent(handle: MidStringSearch, name: Ptr<u8>)
+extern fn mid_string_search_query(handle: MidStringSearch, query: Ptr<u8>, out_results: Ptr<u8>, max_results: usize) usize
+extern fn mid_string_search_clear(handle: MidStringSearch)
+extern fn mid_string_search_len(handle: MidStringSearch) usize
+
+@tier(low) {
+    fn fixed_str32_push_str(dst: Ptr<u8>, s: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str32_push_str(dst, s) }
+    }
+    fn fixed_str32_set(dst: Ptr<u8>, s: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str32_set(dst, s) }
+    }
+    fn fixed_str32_clear(dst: Ptr<u8>) void {
+        unsafe { mid_fixed_str32_clear(dst) }
+    }
+    fn fixed_str32_as_ptr(dst: Ptr<u8>) Ptr<u8> {
+        return unsafe { mid_fixed_str32_as_ptr(dst) }
+    }
+    fn fixed_str32_len(dst: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str32_len(dst) }
+    }
+    fn fixed_str32_is_empty(dst: Ptr<u8>) bool {
+        return unsafe { mid_fixed_str32_is_empty(dst) }
+    }
+    fn fixed_str32_is_full(dst: Ptr<u8>) bool {
+        return unsafe { mid_fixed_str32_is_full(dst) }
+    }
+    fn fixed_str64_push_str(dst: Ptr<u8>, s: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str64_push_str(dst, s) }
+    }
+    fn fixed_str64_set(dst: Ptr<u8>, s: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str64_set(dst, s) }
+    }
+    fn fixed_str64_clear(dst: Ptr<u8>) void {
+        unsafe { mid_fixed_str64_clear(dst) }
+    }
+    fn fixed_str64_as_ptr(dst: Ptr<u8>) Ptr<u8> {
+        return unsafe { mid_fixed_str64_as_ptr(dst) }
+    }
+    fn fixed_str64_len(dst: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str64_len(dst) }
+    }
+    fn fixed_str64_is_empty(dst: Ptr<u8>) bool {
+        return unsafe { mid_fixed_str64_is_empty(dst) }
+    }
+    fn fixed_str64_is_full(dst: Ptr<u8>) bool {
+        return unsafe { mid_fixed_str64_is_full(dst) }
+    }
+    fn fixed_str256_push_str(dst: Ptr<u8>, s: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str256_push_str(dst, s) }
+    }
+    fn fixed_str256_set(dst: Ptr<u8>, s: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str256_set(dst, s) }
+    }
+    fn fixed_str256_clear(dst: Ptr<u8>) void {
+        unsafe { mid_fixed_str256_clear(dst) }
+    }
+    fn fixed_str256_as_ptr(dst: Ptr<u8>) Ptr<u8> {
+        return unsafe { mid_fixed_str256_as_ptr(dst) }
+    }
+    fn fixed_str256_len(dst: Ptr<u8>) usize {
+        return unsafe { mid_fixed_str256_len(dst) }
+    }
+    fn fixed_str256_is_empty(dst: Ptr<u8>) bool {
+        return unsafe { mid_fixed_str256_is_empty(dst) }
+    }
+    fn fixed_str256_is_full(dst: Ptr<u8>) bool {
+        return unsafe { mid_fixed_str256_is_full(dst) }
+    }
+    fn flip_side_name(name: Ptr<u8>, out: Ptr<u8>, out_len: usize) usize {
+        return unsafe { mid_flip_side_name(name, out, out_len) }
+    }
+    fn split_name_number(name: Ptr<u8>, delim: u8, out_base: Ptr<u8>, out_base_len: usize) u32 {
+        return unsafe { mid_split_name_number(name, delim, out_base, out_base_len) }
+    }
+    fn uniquename(name: Ptr<u8>, delim: u8, is_taken: Ptr<u8>, userdata: Ptr<u8>, out: Ptr<u8>, out_len: usize) usize {
+        return unsafe { mid_uniquename(name, delim, is_taken, userdata, out, out_len) }
+    }
+    fn damerau_levenshtein_distance(a: Ptr<u8>, b: Ptr<u8>) u64 {
+        return unsafe { mid_damerau_levenshtein_distance(a, b) }
+    }
+    fn fuzzy_match_score(query: Ptr<u8>, full: Ptr<u8>, out_score: Ptr<u64>) bool {
+        return unsafe { mid_fuzzy_match_score(query, full, out_score) }
+    }
+    fn string_search_create() MidStringSearch {
+        return unsafe { mid_string_search_create() }
+    }
+    fn string_search_destroy(handle: MidStringSearch) void {
+        unsafe { mid_string_search_destroy(handle) }
+    }
+    fn string_search_add(handle: MidStringSearch, name: Ptr<u8>, index: u32, weight: f32) void {
+        unsafe { mid_string_search_add(handle, name, index, weight) }
+    }
+    fn string_search_mark_recent(handle: MidStringSearch, name: Ptr<u8>) void {
+        unsafe { mid_string_search_mark_recent(handle, name) }
+    }
+    fn string_search_query(handle: MidStringSearch, query: Ptr<u8>, out_results: Ptr<u8>, max_results: usize) usize {
+        return unsafe { mid_string_search_query(handle, query, out_results, max_results) }
+    }
+    fn string_search_clear(handle: MidStringSearch) void {
+        unsafe { mid_string_search_clear(handle) }
+    }
+    fn string_search_len(handle: MidStringSearch) usize {
+        return unsafe { mid_string_search_len(handle) }
+    }
+}
+
+// ============================================================================
+// Deferred exports (6) — await #[repr(C)] struct-by-value lowering in ubel_llvm.
+// Kept here verbatim as a checklist so zero invalid extern signatures are emitted.
+// ============================================================================
+// extern fn mid_fixed_str32_new() -> CFixedStr32
+// extern fn mid_fixed_str32_from_cstr(s: *const c_char) -> CFixedStr32
+// extern fn mid_fixed_str64_new() -> CFixedStr64
+// extern fn mid_fixed_str64_from_cstr(s: *const c_char) -> CFixedStr64
+// extern fn mid_fixed_str256_new() -> CFixedStr256
+// extern fn mid_fixed_str256_from_cstr(s: *const c_char) -> CFixedStr256

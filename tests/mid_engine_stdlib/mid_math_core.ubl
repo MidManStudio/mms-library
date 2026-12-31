@@ -1,0 +1,721 @@
+// ============================================================================
+// NOTICE: mid-math core scalar/pointer FFI wrapper for Ubel Stratum
+//         (tests/mid_engine_stdlib/mid_math_core.ubl)
+// Source: Mid-D-Man/mid-engine crates/mid-math/src/ffi/ (159 callable C exports):
+//   noise.rs (35), wide_batch.rs (33), storage.rs (53), rng.rs (15),
+//   helpers.rs (10), curves.rs (8), color.rs (3), camera.rs (2).
+// Designed as a self-contained Wave 2 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// Pointer state structs (pass as Ptr<u8>):
+//   CXorshift64State (8 B):   state u64 (0) — must be non-zero
+//   CPcg32State (16 B):       state u64 (0), inc u64 (8; forced odd)
+//   CVec3 (16 B):             x f32 (0), y f32 (4), z f32 (8), _pad f32 (12)
+//   CMat4 (64 B, align 16):   cols [[f32; 4]; 4]
+// Noise mode constants: Worley F1=0, F2=1, F2MinusF1=2, F1PlusF2=3.
+// Noise metric constants: Euclidean=0, Manhattan=1, Chebyshev=2, Minkowski=3.
+// Catmull-Rom alpha constants: Uniform=0, Centripetal=1, Chordal=2.
+
+@link("mid_math")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_perlin_sample_2d(x: f32, y: f32) f32
+extern fn mid_perlin_seeded_sample_2d(seed: u64, x: f32, y: f32) f32
+extern fn mid_perlin_sample_3d(x: f32, y: f32, z: f32) f32
+extern fn mid_perlin_seeded_sample_3d(seed: u64, x: f32, y: f32, z: f32) f32
+extern fn mid_perlin_sample_4d(x: f32, y: f32, z: f32, w: f32) f32
+extern fn mid_perlin_seeded_sample_4d(seed: u64, x: f32, y: f32, z: f32, w: f32) f32
+extern fn mid_perlin_sample_2d_batch(seed: u64, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_perlin_sample_3d_batch(seed: u64, xs: Ptr<f32>, ys: Ptr<f32>, zs: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_simplex_sample_2d(x: f32, y: f32) f32
+extern fn mid_simplex_seeded_sample_2d(seed: u64, x: f32, y: f32) f32
+extern fn mid_simplex_sample_3d(x: f32, y: f32, z: f32) f32
+extern fn mid_simplex_seeded_sample_3d(seed: u64, x: f32, y: f32, z: f32) f32
+extern fn mid_simplex_sample_4d(x: f32, y: f32, z: f32, w: f32) f32
+extern fn mid_simplex_seeded_sample_4d(seed: u64, x: f32, y: f32, z: f32, w: f32) f32
+extern fn mid_simplex_sample_2d_batch(seed: u64, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_simplex_sample_3d_batch(seed: u64, xs: Ptr<f32>, ys: Ptr<f32>, zs: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_value_noise_sample_2d(x: f32, y: f32) f32
+extern fn mid_value_noise_seeded_sample_2d(seed: u64, x: f32, y: f32) f32
+extern fn mid_value_noise_sample_3d(x: f32, y: f32, z: f32) f32
+extern fn mid_value_noise_seeded_sample_3d(seed: u64, x: f32, y: f32, z: f32) f32
+extern fn mid_value_noise_sample_4d(x: f32, y: f32, z: f32, w: f32) f32
+extern fn mid_value_noise_seeded_sample_4d(seed: u64, x: f32, y: f32, z: f32, w: f32) f32
+extern fn mid_worley_sample_2d(seed: u64, mode: u32, metric: u32, x: f32, y: f32) f32
+extern fn mid_worley_sample_3d(seed: u64, mode: u32, metric: u32, x: f32, y: f32, z: f32) f32
+extern fn mid_worley_sample_2d_batch(seed: u64, mode: u32, metric: u32, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_worley_sample_3d_batch(seed: u64, mode: u32, metric: u32, xs: Ptr<f32>, ys: Ptr<f32>, zs: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_fbm_simplex_sample_2d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, x: f32, y: f32) f32
+extern fn mid_fbm_simplex_sample_3d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, x: f32, y: f32, z: f32) f32
+extern fn mid_fbm_perlin_sample_2d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, x: f32, y: f32) f32
+extern fn mid_fbm_perlin_sample_3d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, x: f32, y: f32, z: f32) f32
+extern fn mid_fbm_simplex_sample_2d_batch(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_fbm_simplex_sample_3d_batch(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, xs: Ptr<f32>, ys: Ptr<f32>, zs: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_domain_warp_simplex_sample_2d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, warp_scale: f32, double_warp: u32, x: f32, y: f32) f32
+extern fn mid_domain_warp_simplex_sample_3d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, warp_scale: f32, double_warp: u32, x: f32, y: f32, z: f32) f32
+extern fn mid_domain_warp_simplex_sample_2d_batch(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, warp_scale: f32, double_warp: u32, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_f16_from_f32(v: f32) u16
+extern fn mid_f16_to_f32(bits: u16) f32
+extern fn mid_f16_abs(bits: u16) u16
+extern fn mid_f16_copysign(bits: u16, sign_src: u16) u16
+extern fn mid_f16_is_nan(bits: u16) bool
+extern fn mid_f16_is_finite(bits: u16) bool
+extern fn mid_f16_is_zero(bits: u16) bool
+extern fn mid_bf16_from_f32(v: f32) u16
+extern fn mid_bf16_to_f32(bits: u16) f32
+extern fn mid_bf16_abs(bits: u16) u16
+extern fn mid_bf16_copysign(bits: u16, sign_src: u16) u16
+extern fn mid_bf16_is_nan(bits: u16) bool
+extern fn mid_bf16_is_finite(bits: u16) bool
+extern fn mid_bf16_is_zero(bits: u16) bool
+extern fn mid_f8norm_from_f32(v: f32) u8
+extern fn mid_f8norm_to_f32(bits: u8) f32
+extern fn mid_f8norm_lerp(a: u8, b: u8, t: u8) u8
+extern fn mid_f8e4m3_from_f32(v: f32) u8
+extern fn mid_f8e4m3_to_f32(bits: u8) f32
+extern fn mid_f8e5m2_from_f32(v: f32) u8
+extern fn mid_f8e5m2_to_f32(bits: u8) f32
+extern fn mid_bitmask8_get(m: u8, index: u32) bool
+extern fn mid_bitmask8_set(m: u8, index: u32) u8
+extern fn mid_bitmask8_clear(m: u8, index: u32) u8
+extern fn mid_bitmask8_toggle(m: u8, index: u32) u8
+extern fn mid_bitmask8_any(m: u8) bool
+extern fn mid_bitmask8_all(m: u8) bool
+extern fn mid_bitmask8_none(m: u8) bool
+extern fn mid_bitmask8_count_ones(m: u8) u32
+extern fn mid_bitmask16_get(m: u16, index: u32) bool
+extern fn mid_bitmask16_set(m: u16, index: u32) u16
+extern fn mid_bitmask16_clear(m: u16, index: u32) u16
+extern fn mid_bitmask16_toggle(m: u16, index: u32) u16
+extern fn mid_bitmask16_any(m: u16) bool
+extern fn mid_bitmask16_all(m: u16) bool
+extern fn mid_bitmask16_none(m: u16) bool
+extern fn mid_bitmask16_count_ones(m: u16) u32
+extern fn mid_bitmask32_get(m: u32, index: u32) bool
+extern fn mid_bitmask32_set(m: u32, index: u32) u32
+extern fn mid_bitmask32_clear(m: u32, index: u32) u32
+extern fn mid_bitmask32_toggle(m: u32, index: u32) u32
+extern fn mid_bitmask32_any(m: u32) bool
+extern fn mid_bitmask32_all(m: u32) bool
+extern fn mid_bitmask32_none(m: u32) bool
+extern fn mid_bitmask32_count_ones(m: u32) u32
+extern fn mid_bitmask64_get(m: u64, index: u32) bool
+extern fn mid_bitmask64_set(m: u64, index: u32) u64
+extern fn mid_bitmask64_clear(m: u64, index: u32) u64
+extern fn mid_bitmask64_toggle(m: u64, index: u32) u64
+extern fn mid_bitmask64_any(m: u64) bool
+extern fn mid_bitmask64_all(m: u64) bool
+extern fn mid_bitmask64_none(m: u64) bool
+extern fn mid_bitmask64_count_ones(m: u64) u32
+extern fn mid_xorshift64_next_u64(s: Ptr<u8>) u64
+extern fn mid_xorshift64_next_u32(s: Ptr<u8>) u32
+extern fn mid_xorshift64_f32(s: Ptr<u8>) f32
+extern fn mid_xorshift64_f64(s: Ptr<u8>) f64
+extern fn mid_xorshift64_range_f32(s: Ptr<u8>, lo: f32, hi: f32) f32
+extern fn mid_xorshift64_range_u32(s: Ptr<u8>, lo: u32, hi: u32) u32
+extern fn mid_xorshift64_bool_p(s: Ptr<u8>, p: f32) bool
+extern fn mid_pcg32_next_u32(s: Ptr<u8>) u32
+extern fn mid_pcg32_next_u64(s: Ptr<u8>) u64
+extern fn mid_pcg32_f32(s: Ptr<u8>) f32
+extern fn mid_pcg32_f64(s: Ptr<u8>) f64
+extern fn mid_pcg32_range_f32(s: Ptr<u8>, lo: f32, hi: f32) f32
+extern fn mid_pcg32_range_u32(s: Ptr<u8>, lo: u32, hi: u32) u32
+extern fn mid_pcg32_bool_p(s: Ptr<u8>, p: f32) bool
+extern fn mid_pcg32_advance(s: Ptr<u8>, delta: u64)
+extern fn mid_to_radians(deg: f32) f32
+extern fn mid_to_degrees(rad: f32) f32
+extern fn mid_radians_sin(rad: f32) f32
+extern fn mid_radians_cos(rad: f32) f32
+extern fn mid_radians_tan(rad: f32) f32
+extern fn mid_radians_wrap(rad: f32) f32
+extern fn mid_radians_wrap_positive(rad: f32) f32
+extern fn mid_radians_lerp(a: f32, b: f32, t: f32) f32
+extern fn mid_degrees_wrap(deg: f32) f32
+extern fn mid_degrees_lerp(a: f32, b: f32, t: f32) f32
+extern fn mid_quadratic_bezier_f32_evaluate(p0: f32, p1: f32, p2: f32, t: f32) f32
+extern fn mid_cubic_bezier_f32_evaluate(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) f32
+extern fn mid_catmull_rom_vec3_sample(points: Ptr<u8>, count: u32, alpha: u32, out: Ptr<u8>, n_segments: u32)
+extern fn mid_catmull_rom_segment_count(count: u32) u32
+extern fn mid_hermite_vec3_sample(positions: Ptr<u8>, tangents_out: Ptr<u8>, tangents_in: Ptr<u8>, count: u32, out: Ptr<u8>, n_segments: u32)
+extern fn mid_bspline_vec3_sample(points: Ptr<u8>, count: u32, out: Ptr<u8>, n_segments: u32)
+extern fn mid_bspline_segment_count(count: u32) u32
+extern fn mid_cardinal_vec3_sample(points: Ptr<u8>, count: u32, tension: f32, out: Ptr<u8>, n_segments: u32)
+extern fn mid_logluv32_encode(r: f32, g: f32, b: f32) u32
+extern fn mid_logluv32_decode(v: u32, r: Ptr<f32>, g: Ptr<f32>, b: Ptr<f32>)
+extern fn mid_logluv32_luminance_log2(v: u32) f32
+extern fn mid_camera_perspective_resize(proj: Ptr<u8>, new_aspect: f32)
+extern fn mid_camera_csm_split_depths(near: f32, far: f32, count: u32, lambda: f32, out: Ptr<f32>)
+extern fn mid_i32_batch_add(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32)
+extern fn mid_i32_batch_sub(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32)
+extern fn mid_i32_batch_mul(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32)
+extern fn mid_i32_batch_min(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32)
+extern fn mid_i32_batch_max(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32)
+extern fn mid_u32_batch_add(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32)
+extern fn mid_u32_batch_sub(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32)
+extern fn mid_u32_batch_mul(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32)
+extern fn mid_u32_batch_min(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32)
+extern fn mid_u32_batch_max(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32)
+extern fn mid_i16_batch_add(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32)
+extern fn mid_i16_batch_sub(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32)
+extern fn mid_i16_batch_mul(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32)
+extern fn mid_i16_batch_min(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32)
+extern fn mid_i16_batch_max(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32)
+extern fn mid_u16_batch_add(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32)
+extern fn mid_u16_batch_sub(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32)
+extern fn mid_u16_batch_mul(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32)
+extern fn mid_u16_batch_min(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32)
+extern fn mid_u16_batch_max(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32)
+extern fn mid_i8_batch_add(a: Ptr<i8>, b: Ptr<i8>, out: Ptr<i8>, count: u32)
+extern fn mid_i8_batch_sub(a: Ptr<i8>, b: Ptr<i8>, out: Ptr<i8>, count: u32)
+extern fn mid_i8_batch_min(a: Ptr<i8>, b: Ptr<i8>, out: Ptr<i8>, count: u32)
+extern fn mid_i8_batch_max(a: Ptr<i8>, b: Ptr<i8>, out: Ptr<i8>, count: u32)
+extern fn mid_u8_batch_add(a: Ptr<u8>, b: Ptr<u8>, out: Ptr<u8>, count: u32)
+extern fn mid_u8_batch_sub(a: Ptr<u8>, b: Ptr<u8>, out: Ptr<u8>, count: u32)
+extern fn mid_u8_batch_min(a: Ptr<u8>, b: Ptr<u8>, out: Ptr<u8>, count: u32)
+extern fn mid_u8_batch_max(a: Ptr<u8>, b: Ptr<u8>, out: Ptr<u8>, count: u32)
+extern fn mid_f32_batch_add(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_f32_batch_sub(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_f32_batch_mul(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_f32_batch_min(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32)
+extern fn mid_f32_batch_max(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32)
+
+@tier(low) {
+    fn worley_mode_f1() i32 {
+        return 0
+    }
+    fn worley_mode_f2() i32 {
+        return 1
+    }
+    fn worley_mode_f2_minus_f1() i32 {
+        return 2
+    }
+    fn worley_mode_f1_plus_f2() i32 {
+        return 3
+    }
+    fn worley_metric_euclidean() i32 {
+        return 0
+    }
+    fn worley_metric_manhattan() i32 {
+        return 1
+    }
+    fn worley_metric_chebyshev() i32 {
+        return 2
+    }
+    fn worley_metric_minkowski() i32 {
+        return 3
+    }
+    fn catmull_uniform() i32 {
+        return 0
+    }
+    fn catmull_centripetal() i32 {
+        return 1
+    }
+    fn catmull_chordal() i32 {
+        return 2
+    }
+
+    fn perlin_sample_2d(x: f32, y: f32) f32 {
+        return unsafe { mid_perlin_sample_2d(x, y) }
+    }
+    fn perlin_seeded_sample_2d(seed: u64, x: f32, y: f32) f32 {
+        return unsafe { mid_perlin_seeded_sample_2d(seed, x, y) }
+    }
+    fn perlin_sample_3d(x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_perlin_sample_3d(x, y, z) }
+    }
+    fn perlin_seeded_sample_3d(seed: u64, x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_perlin_seeded_sample_3d(seed, x, y, z) }
+    }
+    fn perlin_sample_4d(x: f32, y: f32, z: f32, w: f32) f32 {
+        return unsafe { mid_perlin_sample_4d(x, y, z, w) }
+    }
+    fn perlin_seeded_sample_4d(seed: u64, x: f32, y: f32, z: f32, w: f32) f32 {
+        return unsafe { mid_perlin_seeded_sample_4d(seed, x, y, z, w) }
+    }
+    fn perlin_sample_2d_batch(seed: u64, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_perlin_sample_2d_batch(seed, xs, ys, out, count) }
+    }
+    fn perlin_sample_3d_batch(seed: u64, xs: Ptr<f32>, ys: Ptr<f32>, zs: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_perlin_sample_3d_batch(seed, xs, ys, zs, out, count) }
+    }
+    fn simplex_sample_2d(x: f32, y: f32) f32 {
+        return unsafe { mid_simplex_sample_2d(x, y) }
+    }
+    fn simplex_seeded_sample_2d(seed: u64, x: f32, y: f32) f32 {
+        return unsafe { mid_simplex_seeded_sample_2d(seed, x, y) }
+    }
+    fn simplex_sample_3d(x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_simplex_sample_3d(x, y, z) }
+    }
+    fn simplex_seeded_sample_3d(seed: u64, x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_simplex_seeded_sample_3d(seed, x, y, z) }
+    }
+    fn simplex_sample_4d(x: f32, y: f32, z: f32, w: f32) f32 {
+        return unsafe { mid_simplex_sample_4d(x, y, z, w) }
+    }
+    fn simplex_seeded_sample_4d(seed: u64, x: f32, y: f32, z: f32, w: f32) f32 {
+        return unsafe { mid_simplex_seeded_sample_4d(seed, x, y, z, w) }
+    }
+    fn simplex_sample_2d_batch(seed: u64, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_simplex_sample_2d_batch(seed, xs, ys, out, count) }
+    }
+    fn simplex_sample_3d_batch(seed: u64, xs: Ptr<f32>, ys: Ptr<f32>, zs: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_simplex_sample_3d_batch(seed, xs, ys, zs, out, count) }
+    }
+    fn value_noise_sample_2d(x: f32, y: f32) f32 {
+        return unsafe { mid_value_noise_sample_2d(x, y) }
+    }
+    fn value_noise_seeded_sample_2d(seed: u64, x: f32, y: f32) f32 {
+        return unsafe { mid_value_noise_seeded_sample_2d(seed, x, y) }
+    }
+    fn value_noise_sample_3d(x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_value_noise_sample_3d(x, y, z) }
+    }
+    fn value_noise_seeded_sample_3d(seed: u64, x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_value_noise_seeded_sample_3d(seed, x, y, z) }
+    }
+    fn value_noise_sample_4d(x: f32, y: f32, z: f32, w: f32) f32 {
+        return unsafe { mid_value_noise_sample_4d(x, y, z, w) }
+    }
+    fn value_noise_seeded_sample_4d(seed: u64, x: f32, y: f32, z: f32, w: f32) f32 {
+        return unsafe { mid_value_noise_seeded_sample_4d(seed, x, y, z, w) }
+    }
+    fn worley_sample_2d(seed: u64, mode: u32, metric: u32, x: f32, y: f32) f32 {
+        return unsafe { mid_worley_sample_2d(seed, mode, metric, x, y) }
+    }
+    fn worley_sample_3d(seed: u64, mode: u32, metric: u32, x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_worley_sample_3d(seed, mode, metric, x, y, z) }
+    }
+    fn worley_sample_2d_batch(seed: u64, mode: u32, metric: u32, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_worley_sample_2d_batch(seed, mode, metric, xs, ys, out, count) }
+    }
+    fn worley_sample_3d_batch(seed: u64, mode: u32, metric: u32, xs: Ptr<f32>, ys: Ptr<f32>, zs: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_worley_sample_3d_batch(seed, mode, metric, xs, ys, zs, out, count) }
+    }
+    fn fbm_simplex_sample_2d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, x: f32, y: f32) f32 {
+        return unsafe { mid_fbm_simplex_sample_2d(seed, octaves, lacunarity, gain, frequency, x, y) }
+    }
+    fn fbm_simplex_sample_3d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_fbm_simplex_sample_3d(seed, octaves, lacunarity, gain, frequency, x, y, z) }
+    }
+    fn fbm_perlin_sample_2d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, x: f32, y: f32) f32 {
+        return unsafe { mid_fbm_perlin_sample_2d(seed, octaves, lacunarity, gain, frequency, x, y) }
+    }
+    fn fbm_perlin_sample_3d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_fbm_perlin_sample_3d(seed, octaves, lacunarity, gain, frequency, x, y, z) }
+    }
+    fn fbm_simplex_sample_2d_batch(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_fbm_simplex_sample_2d_batch(seed, octaves, lacunarity, gain, frequency, xs, ys, out, count) }
+    }
+    fn fbm_simplex_sample_3d_batch(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, xs: Ptr<f32>, ys: Ptr<f32>, zs: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_fbm_simplex_sample_3d_batch(seed, octaves, lacunarity, gain, frequency, xs, ys, zs, out, count) }
+    }
+    fn domain_warp_simplex_sample_2d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, warp_scale: f32, double_warp: u32, x: f32, y: f32) f32 {
+        return unsafe { mid_domain_warp_simplex_sample_2d(seed, octaves, lacunarity, gain, frequency, warp_scale, double_warp, x, y) }
+    }
+    fn domain_warp_simplex_sample_3d(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, warp_scale: f32, double_warp: u32, x: f32, y: f32, z: f32) f32 {
+        return unsafe { mid_domain_warp_simplex_sample_3d(seed, octaves, lacunarity, gain, frequency, warp_scale, double_warp, x, y, z) }
+    }
+    fn domain_warp_simplex_sample_2d_batch(seed: u64, octaves: u32, lacunarity: f32, gain: f32, frequency: f32, warp_scale: f32, double_warp: u32, xs: Ptr<f32>, ys: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_domain_warp_simplex_sample_2d_batch(seed, octaves, lacunarity, gain, frequency, warp_scale, double_warp, xs, ys, out, count) }
+    }
+    fn f16_from_f32(v: f32) u16 {
+        return unsafe { mid_f16_from_f32(v) }
+    }
+    fn f16_to_f32(bits: u16) f32 {
+        return unsafe { mid_f16_to_f32(bits) }
+    }
+    fn f16_abs(bits: u16) u16 {
+        return unsafe { mid_f16_abs(bits) }
+    }
+    fn f16_copysign(bits: u16, sign_src: u16) u16 {
+        return unsafe { mid_f16_copysign(bits, sign_src) }
+    }
+    fn f16_is_nan(bits: u16) bool {
+        return unsafe { mid_f16_is_nan(bits) }
+    }
+    fn f16_is_finite(bits: u16) bool {
+        return unsafe { mid_f16_is_finite(bits) }
+    }
+    fn f16_is_zero(bits: u16) bool {
+        return unsafe { mid_f16_is_zero(bits) }
+    }
+    fn bf16_from_f32(v: f32) u16 {
+        return unsafe { mid_bf16_from_f32(v) }
+    }
+    fn bf16_to_f32(bits: u16) f32 {
+        return unsafe { mid_bf16_to_f32(bits) }
+    }
+    fn bf16_abs(bits: u16) u16 {
+        return unsafe { mid_bf16_abs(bits) }
+    }
+    fn bf16_copysign(bits: u16, sign_src: u16) u16 {
+        return unsafe { mid_bf16_copysign(bits, sign_src) }
+    }
+    fn bf16_is_nan(bits: u16) bool {
+        return unsafe { mid_bf16_is_nan(bits) }
+    }
+    fn bf16_is_finite(bits: u16) bool {
+        return unsafe { mid_bf16_is_finite(bits) }
+    }
+    fn bf16_is_zero(bits: u16) bool {
+        return unsafe { mid_bf16_is_zero(bits) }
+    }
+    fn f8norm_from_f32(v: f32) u8 {
+        return unsafe { mid_f8norm_from_f32(v) }
+    }
+    fn f8norm_to_f32(bits: u8) f32 {
+        return unsafe { mid_f8norm_to_f32(bits) }
+    }
+    fn f8norm_lerp(a: u8, b: u8, t: u8) u8 {
+        return unsafe { mid_f8norm_lerp(a, b, t) }
+    }
+    fn f8e4m3_from_f32(v: f32) u8 {
+        return unsafe { mid_f8e4m3_from_f32(v) }
+    }
+    fn f8e4m3_to_f32(bits: u8) f32 {
+        return unsafe { mid_f8e4m3_to_f32(bits) }
+    }
+    fn f8e5m2_from_f32(v: f32) u8 {
+        return unsafe { mid_f8e5m2_from_f32(v) }
+    }
+    fn f8e5m2_to_f32(bits: u8) f32 {
+        return unsafe { mid_f8e5m2_to_f32(bits) }
+    }
+    fn bitmask8_get(m: u8, index: u32) bool {
+        return unsafe { mid_bitmask8_get(m, index) }
+    }
+    fn bitmask8_set(m: u8, index: u32) u8 {
+        return unsafe { mid_bitmask8_set(m, index) }
+    }
+    fn bitmask8_clear(m: u8, index: u32) u8 {
+        return unsafe { mid_bitmask8_clear(m, index) }
+    }
+    fn bitmask8_toggle(m: u8, index: u32) u8 {
+        return unsafe { mid_bitmask8_toggle(m, index) }
+    }
+    fn bitmask8_any(m: u8) bool {
+        return unsafe { mid_bitmask8_any(m) }
+    }
+    fn bitmask8_all(m: u8) bool {
+        return unsafe { mid_bitmask8_all(m) }
+    }
+    fn bitmask8_none(m: u8) bool {
+        return unsafe { mid_bitmask8_none(m) }
+    }
+    fn bitmask8_count_ones(m: u8) u32 {
+        return unsafe { mid_bitmask8_count_ones(m) }
+    }
+    fn bitmask16_get(m: u16, index: u32) bool {
+        return unsafe { mid_bitmask16_get(m, index) }
+    }
+    fn bitmask16_set(m: u16, index: u32) u16 {
+        return unsafe { mid_bitmask16_set(m, index) }
+    }
+    fn bitmask16_clear(m: u16, index: u32) u16 {
+        return unsafe { mid_bitmask16_clear(m, index) }
+    }
+    fn bitmask16_toggle(m: u16, index: u32) u16 {
+        return unsafe { mid_bitmask16_toggle(m, index) }
+    }
+    fn bitmask16_any(m: u16) bool {
+        return unsafe { mid_bitmask16_any(m) }
+    }
+    fn bitmask16_all(m: u16) bool {
+        return unsafe { mid_bitmask16_all(m) }
+    }
+    fn bitmask16_none(m: u16) bool {
+        return unsafe { mid_bitmask16_none(m) }
+    }
+    fn bitmask16_count_ones(m: u16) u32 {
+        return unsafe { mid_bitmask16_count_ones(m) }
+    }
+    fn bitmask32_get(m: u32, index: u32) bool {
+        return unsafe { mid_bitmask32_get(m, index) }
+    }
+    fn bitmask32_set(m: u32, index: u32) u32 {
+        return unsafe { mid_bitmask32_set(m, index) }
+    }
+    fn bitmask32_clear(m: u32, index: u32) u32 {
+        return unsafe { mid_bitmask32_clear(m, index) }
+    }
+    fn bitmask32_toggle(m: u32, index: u32) u32 {
+        return unsafe { mid_bitmask32_toggle(m, index) }
+    }
+    fn bitmask32_any(m: u32) bool {
+        return unsafe { mid_bitmask32_any(m) }
+    }
+    fn bitmask32_all(m: u32) bool {
+        return unsafe { mid_bitmask32_all(m) }
+    }
+    fn bitmask32_none(m: u32) bool {
+        return unsafe { mid_bitmask32_none(m) }
+    }
+    fn bitmask32_count_ones(m: u32) u32 {
+        return unsafe { mid_bitmask32_count_ones(m) }
+    }
+    fn bitmask64_get(m: u64, index: u32) bool {
+        return unsafe { mid_bitmask64_get(m, index) }
+    }
+    fn bitmask64_set(m: u64, index: u32) u64 {
+        return unsafe { mid_bitmask64_set(m, index) }
+    }
+    fn bitmask64_clear(m: u64, index: u32) u64 {
+        return unsafe { mid_bitmask64_clear(m, index) }
+    }
+    fn bitmask64_toggle(m: u64, index: u32) u64 {
+        return unsafe { mid_bitmask64_toggle(m, index) }
+    }
+    fn bitmask64_any(m: u64) bool {
+        return unsafe { mid_bitmask64_any(m) }
+    }
+    fn bitmask64_all(m: u64) bool {
+        return unsafe { mid_bitmask64_all(m) }
+    }
+    fn bitmask64_none(m: u64) bool {
+        return unsafe { mid_bitmask64_none(m) }
+    }
+    fn bitmask64_count_ones(m: u64) u32 {
+        return unsafe { mid_bitmask64_count_ones(m) }
+    }
+    fn xorshift64_next_u64(s: Ptr<u8>) u64 {
+        return unsafe { mid_xorshift64_next_u64(s) }
+    }
+    fn xorshift64_next_u32(s: Ptr<u8>) u32 {
+        return unsafe { mid_xorshift64_next_u32(s) }
+    }
+    fn xorshift64_f32(s: Ptr<u8>) f32 {
+        return unsafe { mid_xorshift64_f32(s) }
+    }
+    fn xorshift64_f64(s: Ptr<u8>) f64 {
+        return unsafe { mid_xorshift64_f64(s) }
+    }
+    fn xorshift64_range_f32(s: Ptr<u8>, lo: f32, hi: f32) f32 {
+        return unsafe { mid_xorshift64_range_f32(s, lo, hi) }
+    }
+    fn xorshift64_range_u32(s: Ptr<u8>, lo: u32, hi: u32) u32 {
+        return unsafe { mid_xorshift64_range_u32(s, lo, hi) }
+    }
+    fn xorshift64_bool_p(s: Ptr<u8>, p: f32) bool {
+        return unsafe { mid_xorshift64_bool_p(s, p) }
+    }
+    fn pcg32_next_u32(s: Ptr<u8>) u32 {
+        return unsafe { mid_pcg32_next_u32(s) }
+    }
+    fn pcg32_next_u64(s: Ptr<u8>) u64 {
+        return unsafe { mid_pcg32_next_u64(s) }
+    }
+    fn pcg32_f32(s: Ptr<u8>) f32 {
+        return unsafe { mid_pcg32_f32(s) }
+    }
+    fn pcg32_f64(s: Ptr<u8>) f64 {
+        return unsafe { mid_pcg32_f64(s) }
+    }
+    fn pcg32_range_f32(s: Ptr<u8>, lo: f32, hi: f32) f32 {
+        return unsafe { mid_pcg32_range_f32(s, lo, hi) }
+    }
+    fn pcg32_range_u32(s: Ptr<u8>, lo: u32, hi: u32) u32 {
+        return unsafe { mid_pcg32_range_u32(s, lo, hi) }
+    }
+    fn pcg32_bool_p(s: Ptr<u8>, p: f32) bool {
+        return unsafe { mid_pcg32_bool_p(s, p) }
+    }
+    fn pcg32_advance(s: Ptr<u8>, delta: u64) void {
+        unsafe { mid_pcg32_advance(s, delta) }
+    }
+    fn to_radians(deg: f32) f32 {
+        return unsafe { mid_to_radians(deg) }
+    }
+    fn to_degrees(rad: f32) f32 {
+        return unsafe { mid_to_degrees(rad) }
+    }
+    fn radians_sin(rad: f32) f32 {
+        return unsafe { mid_radians_sin(rad) }
+    }
+    fn radians_cos(rad: f32) f32 {
+        return unsafe { mid_radians_cos(rad) }
+    }
+    fn radians_tan(rad: f32) f32 {
+        return unsafe { mid_radians_tan(rad) }
+    }
+    fn radians_wrap(rad: f32) f32 {
+        return unsafe { mid_radians_wrap(rad) }
+    }
+    fn radians_wrap_positive(rad: f32) f32 {
+        return unsafe { mid_radians_wrap_positive(rad) }
+    }
+    fn radians_lerp(a: f32, b: f32, t: f32) f32 {
+        return unsafe { mid_radians_lerp(a, b, t) }
+    }
+    fn degrees_wrap(deg: f32) f32 {
+        return unsafe { mid_degrees_wrap(deg) }
+    }
+    fn degrees_lerp(a: f32, b: f32, t: f32) f32 {
+        return unsafe { mid_degrees_lerp(a, b, t) }
+    }
+    fn quadratic_bezier_f32_evaluate(p0: f32, p1: f32, p2: f32, t: f32) f32 {
+        return unsafe { mid_quadratic_bezier_f32_evaluate(p0, p1, p2, t) }
+    }
+    fn cubic_bezier_f32_evaluate(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) f32 {
+        return unsafe { mid_cubic_bezier_f32_evaluate(p0, p1, p2, p3, t) }
+    }
+    fn catmull_rom_vec3_sample(points: Ptr<u8>, count: u32, alpha: u32, out: Ptr<u8>, n_segments: u32) void {
+        unsafe { mid_catmull_rom_vec3_sample(points, count, alpha, out, n_segments) }
+    }
+    fn catmull_rom_segment_count(count: u32) u32 {
+        return unsafe { mid_catmull_rom_segment_count(count) }
+    }
+    fn hermite_vec3_sample(positions: Ptr<u8>, tangents_out: Ptr<u8>, tangents_in: Ptr<u8>, count: u32, out: Ptr<u8>, n_segments: u32) void {
+        unsafe { mid_hermite_vec3_sample(positions, tangents_out, tangents_in, count, out, n_segments) }
+    }
+    fn bspline_vec3_sample(points: Ptr<u8>, count: u32, out: Ptr<u8>, n_segments: u32) void {
+        unsafe { mid_bspline_vec3_sample(points, count, out, n_segments) }
+    }
+    fn bspline_segment_count(count: u32) u32 {
+        return unsafe { mid_bspline_segment_count(count) }
+    }
+    fn cardinal_vec3_sample(points: Ptr<u8>, count: u32, tension: f32, out: Ptr<u8>, n_segments: u32) void {
+        unsafe { mid_cardinal_vec3_sample(points, count, tension, out, n_segments) }
+    }
+    fn logluv32_encode(r: f32, g: f32, b: f32) u32 {
+        return unsafe { mid_logluv32_encode(r, g, b) }
+    }
+    fn logluv32_decode(v: u32, r: Ptr<f32>, g: Ptr<f32>, b: Ptr<f32>) void {
+        unsafe { mid_logluv32_decode(v, r, g, b) }
+    }
+    fn logluv32_luminance_log2(v: u32) f32 {
+        return unsafe { mid_logluv32_luminance_log2(v) }
+    }
+    fn camera_perspective_resize(proj: Ptr<u8>, new_aspect: f32) void {
+        unsafe { mid_camera_perspective_resize(proj, new_aspect) }
+    }
+    fn camera_csm_split_depths(near: f32, far: f32, count: u32, lambda: f32, out: Ptr<f32>) void {
+        unsafe { mid_camera_csm_split_depths(near, far, count, lambda, out) }
+    }
+    fn i32_batch_add(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32) void {
+        unsafe { mid_i32_batch_add(a, b, out, count) }
+    }
+    fn i32_batch_sub(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32) void {
+        unsafe { mid_i32_batch_sub(a, b, out, count) }
+    }
+    fn i32_batch_mul(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32) void {
+        unsafe { mid_i32_batch_mul(a, b, out, count) }
+    }
+    fn i32_batch_min(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32) void {
+        unsafe { mid_i32_batch_min(a, b, out, count) }
+    }
+    fn i32_batch_max(a: Ptr<i32>, b: Ptr<i32>, out: Ptr<i32>, count: u32) void {
+        unsafe { mid_i32_batch_max(a, b, out, count) }
+    }
+    fn u32_batch_add(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32) void {
+        unsafe { mid_u32_batch_add(a, b, out, count) }
+    }
+    fn u32_batch_sub(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32) void {
+        unsafe { mid_u32_batch_sub(a, b, out, count) }
+    }
+    fn u32_batch_mul(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32) void {
+        unsafe { mid_u32_batch_mul(a, b, out, count) }
+    }
+    fn u32_batch_min(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32) void {
+        unsafe { mid_u32_batch_min(a, b, out, count) }
+    }
+    fn u32_batch_max(a: Ptr<u32>, b: Ptr<u32>, out: Ptr<u32>, count: u32) void {
+        unsafe { mid_u32_batch_max(a, b, out, count) }
+    }
+    fn i16_batch_add(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32) void {
+        unsafe { mid_i16_batch_add(a, b, out, count) }
+    }
+    fn i16_batch_sub(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32) void {
+        unsafe { mid_i16_batch_sub(a, b, out, count) }
+    }
+    fn i16_batch_mul(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32) void {
+        unsafe { mid_i16_batch_mul(a, b, out, count) }
+    }
+    fn i16_batch_min(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32) void {
+        unsafe { mid_i16_batch_min(a, b, out, count) }
+    }
+    fn i16_batch_max(a: Ptr<i16>, b: Ptr<i16>, out: Ptr<i16>, count: u32) void {
+        unsafe { mid_i16_batch_max(a, b, out, count) }
+    }
+    fn u16_batch_add(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32) void {
+        unsafe { mid_u16_batch_add(a, b, out, count) }
+    }
+    fn u16_batch_sub(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32) void {
+        unsafe { mid_u16_batch_sub(a, b, out, count) }
+    }
+    fn u16_batch_mul(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32) void {
+        unsafe { mid_u16_batch_mul(a, b, out, count) }
+    }
+    fn u16_batch_min(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32) void {
+        unsafe { mid_u16_batch_min(a, b, out, count) }
+    }
+    fn u16_batch_max(a: Ptr<u16>, b: Ptr<u16>, out: Ptr<u16>, count: u32) void {
+        unsafe { mid_u16_batch_max(a, b, out, count) }
+    }
+    fn i8_batch_add(a: Ptr<i8>, b: Ptr<i8>, out: Ptr<i8>, count: u32) void {
+        unsafe { mid_i8_batch_add(a, b, out, count) }
+    }
+    fn i8_batch_sub(a: Ptr<i8>, b: Ptr<i8>, out: Ptr<i8>, count: u32) void {
+        unsafe { mid_i8_batch_sub(a, b, out, count) }
+    }
+    fn i8_batch_min(a: Ptr<i8>, b: Ptr<i8>, out: Ptr<i8>, count: u32) void {
+        unsafe { mid_i8_batch_min(a, b, out, count) }
+    }
+    fn i8_batch_max(a: Ptr<i8>, b: Ptr<i8>, out: Ptr<i8>, count: u32) void {
+        unsafe { mid_i8_batch_max(a, b, out, count) }
+    }
+    fn u8_batch_add(a: Ptr<u8>, b: Ptr<u8>, out: Ptr<u8>, count: u32) void {
+        unsafe { mid_u8_batch_add(a, b, out, count) }
+    }
+    fn u8_batch_sub(a: Ptr<u8>, b: Ptr<u8>, out: Ptr<u8>, count: u32) void {
+        unsafe { mid_u8_batch_sub(a, b, out, count) }
+    }
+    fn u8_batch_min(a: Ptr<u8>, b: Ptr<u8>, out: Ptr<u8>, count: u32) void {
+        unsafe { mid_u8_batch_min(a, b, out, count) }
+    }
+    fn u8_batch_max(a: Ptr<u8>, b: Ptr<u8>, out: Ptr<u8>, count: u32) void {
+        unsafe { mid_u8_batch_max(a, b, out, count) }
+    }
+    fn f32_batch_add(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_f32_batch_add(a, b, out, count) }
+    }
+    fn f32_batch_sub(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_f32_batch_sub(a, b, out, count) }
+    }
+    fn f32_batch_mul(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_f32_batch_mul(a, b, out, count) }
+    }
+    fn f32_batch_min(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_f32_batch_min(a, b, out, count) }
+    }
+    fn f32_batch_max(a: Ptr<f32>, b: Ptr<f32>, out: Ptr<f32>, count: u32) void {
+        unsafe { mid_f32_batch_max(a, b, out, count) }
+    }
+}
+
+// ============================================================================
+// Remaining mid-math FFI modules (await #[repr(C)] struct-by-value lowering):
+// ============================================================================
+//   bvec.rs: 30 by-value C exports
+//   camera.rs: 19 by-value C exports
+//   color.rs: 83 by-value C exports
+//   curves.rs: 10 by-value C exports
+//   fixed.rs: 85 by-value C exports
+//   float32.rs: 59 by-value C exports
+//   float64.rs: 81 by-value C exports
+//   geom.rs: 29 by-value C exports
+//   helpers.rs: 42 by-value C exports
+//   int16.rs: 150 by-value C exports
+//   int32.rs: 113 by-value C exports
+//   int64.rs: 110 by-value C exports
+//   int8.rs: 150 by-value C exports
+//   rng.rs: 3 by-value C exports
+//   storage.rs: 16 by-value C exports
+//   wide_float.rs: 29 by-value C exports
+//   wide_float_avx2.rs: 22 by-value C exports
+//   wide_int.rs: 91 by-value C exports
+//   wide_int_avx2.rs: 91 by-value C exports

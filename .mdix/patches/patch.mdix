@@ -1,0 +1,45 @@
+// Brought to u by MidManStudio
+
+@CONFIG(
+  version    -> "1.0.0"
+  features   -> "quickfuncs,data"
+  debug_mode -> "off"
+)
+
+@QUICKFUNCS(
+  ~move<object>(_src, _dst) { return { from_path = _src, to_path = _dst } }
+  ~update<object>(_path, _content) { return { path = _path, content = _content } }
+  ~patch_replace_text<object>(_path, _anchor, _content) {
+    return { path = _path, op = "replace_text", anchor = _anchor, content = _content }
+  }
+)
+
+@DATA(
+  move_files::
+    move("sling-worm/src/android.rs", "sling-worm/src/platform/android.rs")
+    move("sling-worm/src/app.rs", "sling-worm/src/app/mod.rs")
+    move("sling-worm/src/config.rs", "sling-worm/src/config/mod.rs")
+    move("sling-worm/src/render.rs", "sling-worm/src/rendering/mod.rs")
+    move("sling-worm/src/rules.rs", "sling-worm/src/rules/mod.rs")
+    move("sling-worm/src/sim.rs", "sling-worm/src/simulation/sim.rs")
+    move("sling-worm/src/worm.rs", "sling-worm/src/physics/worm.rs")
+
+  update_files::
+    update("sling-worm/src/lib.rs", "// ============================================================================\n// NOTICE: Full documentation, design decisions, and fix history for this file\n// live in docs/sling-worm.md, section \"src/lib.rs\"\n// ============================================================================\n//! Sling Worm: portrait vertical slingshot arcade game for Android and desktop.\n\n#![deny(unsafe_code)]\n\nmod app;\npub mod config;\npub mod physics;\nmod platform;\nmod rendering;\npub mod rules;\npub mod simulation;\n\npub use app::run;\n")
+    update("sling-worm/src/platform/mod.rs", "// ============================================================================\n// NOTICE: Full documentation, design decisions, and fix history for this file\n// live in docs/sling-worm.md, section \"src/platform/mod.rs\"\n// ============================================================================\n//! Platform-specific entry glue (Android NativeActivity).\n\n#[cfg(target_os = \"android\")]\nmod android;\n")
+    update("sling-worm/src/physics/mod.rs", "// ============================================================================\n// NOTICE: Full documentation, design decisions, and fix history for this file\n// live in docs/sling-worm.md, section \"src/physics/mod.rs\"\n// ============================================================================\n//! Soft-body worm Verlet rigging and collision helpers backed by `jiggle_core`.\n\npub mod worm;\n\npub use worm::WormRig;\n")
+    update("sling-worm/src/simulation/mod.rs", "// ============================================================================\n// NOTICE: Full documentation, design decisions, and fix history for this file\n// live in docs/sling-worm.md, section \"src/simulation/mod.rs\"\n// ============================================================================\n//! Pure fixed-step game simulation decoupled from rendering and platform I/O.\n\npub mod sim;\n\npub use sim::*;\n")
+
+  patch_files::
+    patch_replace_text("sling-worm/src/app/mod.rs", "use crate::render::{self, Viewport};", "use crate::rendering::{self as render, Viewport};")
+    patch_replace_text("sling-worm/src/app/mod.rs", "use crate::sim::{GamePhase, GameSim, PointerInput};", "use crate::simulation::{GamePhase, GameSim, PointerInput};")
+    patch_replace_text("sling-worm/src/rendering/mod.rs", "use crate::sim::{fruit_color, Fruit, FruitKind, GamePhase, GameSim, WormState};", "use crate::simulation::{fruit_color, Fruit, FruitKind, GamePhase, GameSim, WormState};")
+    patch_replace_text("sling-worm/src/simulation/sim.rs", "use crate::worm::WormRig;", "use crate::physics::WormRig;")
+    patch_replace_text("sling-worm/src/platform/android.rs", "section \"src/android.rs\"", "section \"src/platform/android.rs\"")
+    patch_replace_text("sling-worm/src/app/mod.rs", "section \"src/app.rs\"", "section \"src/app/mod.rs\"")
+    patch_replace_text("sling-worm/src/config/mod.rs", "section \"src/config.rs\"", "section \"src/config/mod.rs\"")
+    patch_replace_text("sling-worm/src/rendering/mod.rs", "section \"src/render.rs\"", "section \"src/rendering/mod.rs\"")
+    patch_replace_text("sling-worm/src/rules/mod.rs", "section \"src/rules.rs\"", "section \"src/rules/mod.rs\"")
+    patch_replace_text("sling-worm/src/simulation/sim.rs", "section \"src/sim.rs\"", "section \"src/simulation/sim.rs\"")
+    patch_replace_text("sling-worm/src/physics/worm.rs", "section \"src/worm.rs\"", "section \"src/physics/worm.rs\"")
+)

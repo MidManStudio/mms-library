@@ -7,8 +7,9 @@ on:
         description: Game to build
         required: true
         type: choice
-        default: rage-bait-simulator
+        default: sling-worm
         options:
+          - sling-worm
           - rage-bait-simulator
           - holll
           - gfx-testbed
@@ -65,7 +66,7 @@ jobs:
           link-to-sdk: true
 
       - name: Install host build tools
-        run: sudo apt-get update && sudo apt-get install --yes cmake libclang-dev
+        run: sudo apt-get update && sudo apt-get install --yes cmake libclang-dev clang
 
       - name: Set up Rust
         env:
@@ -75,6 +76,13 @@ jobs:
             --target "$RUST_TARGET" \
             --component clippy --component rustfmt
           rustup default stable
+
+      - name: Build ubel-llvm for sling-worm rules
+        if: ${{ inputs.game == 'sling-worm' }}
+        run: |
+          git clone --depth 1 --branch master https://github.com/MidManStudio/ubel_stratum.git "$RUNNER_TEMP/ubel_stratum"
+          cargo build --release -p ubel_llvm --manifest-path "$RUNNER_TEMP/ubel_stratum/Cargo.toml"
+          echo "UBEL_BIN=$RUNNER_TEMP/ubel_stratum/target/release/ubel-llvm" >> "$GITHUB_ENV"
 
       - name: Restore debug signing key
         uses: actions/cache@v4
@@ -87,7 +95,7 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           # Rust leaves NEON off for armv7. The NDK already enables it for raylib's C code.
-          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS: ${{ inputs.game == 'gfx-testbed' && '-C target-feature=+neon' || '' }}
+          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS: ${{ (inputs.game == 'gfx-testbed' || inputs.game == 'sling-worm') && '-C target-feature=+neon' || '' }}
         run: python3 scripts/android_build.py build --game "$GAME"
 
       - name: Upload debug APK

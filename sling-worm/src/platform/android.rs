@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: Full documentation, design decisions, and fix history for this file
-// live in docs/sling-worm.md, section "src/android.rs"
+// live in docs/sling-worm.md, section "src/platform/android.rs"
 // ============================================================================
 //! NativeActivity entry points for Raylib's Android backend.
 

@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: Full documentation, design decisions, and fix history for this file
-// live in docs/sling-worm.md, section "src/sim.rs"
+// live in docs/sling-worm.md, section "src/simulation/sim.rs"
 // ============================================================================
 //! Pure Sling Worm game simulation: slingshot aiming, elastic wall bounces,
 //! fruit slicing/clinging, hazards, coins, Rush mode, and blender failure.
@@ -14,7 +14,7 @@ use crate::config::{
     WORM_PALETTES,
 };
 use crate::rules;
-use crate::worm::WormRig;
+use crate::physics::WormRig;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GamePhase {

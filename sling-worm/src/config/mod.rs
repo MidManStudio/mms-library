@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: Full documentation, design decisions, and fix history for this file
-// live in docs/sling-worm.md, section "src/config.rs"
+// live in docs/sling-worm.md, section "src/config/mod.rs"
 // ============================================================================
 //! Virtual portrait arena dimensions, physics tuning, and skin palettes.
 

@@ -6,13 +6,12 @@
 
 #![deny(unsafe_code)]
 
-#[cfg(target_os = "android")]
-mod android;
 mod app;
 pub mod config;
-mod render;
+pub mod physics;
+mod platform;
+mod rendering;
 pub mod rules;
-pub mod sim;
-pub mod worm;
+pub mod simulation;
 
 pub use app::run;

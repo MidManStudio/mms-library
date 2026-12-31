@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: Full documentation, design decisions, and fix history for this file
-// live in docs/sling-worm.md, section "src/render.rs"
+// live in docs/sling-worm.md, section "src/rendering/mod.rs"
 // ============================================================================
 //! Procedural 2D renderer for Sling Worm over OpenGL ES 2.0 (`sola-raylib`).
 
@@ -11,7 +11,7 @@ use crate::config::{
     WORM_PALETTES,
 };
 use crate::rules;
-use crate::sim::{fruit_color, Fruit, FruitKind, GamePhase, GameSim, WormState};
+use crate::simulation::{fruit_color, Fruit, FruitKind, GamePhase, GameSim, WormState};
 
 /// Maps virtual `540x960` coordinates cleanly into any portrait or desktop screen.
 #[derive(Clone, Copy, Debug)]

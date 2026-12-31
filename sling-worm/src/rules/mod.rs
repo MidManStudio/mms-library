@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: Full documentation, design decisions, and fix history for this file
-// live in docs/sling-worm.md, section "src/rules.rs"
+// live in docs/sling-worm.md, section "src/rules/mod.rs"
 // ============================================================================
 //! Gameplay balance rules backed by compiled Ubel Stratum (`ubel/sling_rules.ubl`)
 //! when `UBEL_BIN` is provided, with a matching scalar fallback for plain builds.

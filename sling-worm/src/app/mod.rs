@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: Full documentation, design decisions, and fix history for this file
-// live in docs/sling-worm.md, section "src/app.rs"
+// live in docs/sling-worm.md, section "src/app/mod.rs"
 // ============================================================================
 //! Window setup, touch/mouse pointer polling, and fixed-step game loop.
 
@@ -8,8 +8,8 @@ use mid_math::Vec2;
 use sola_raylib::prelude::*;
 
 use crate::config::{ANDROID_SIZE, DESKTOP_SIZE, FIXED_DT};
-use crate::render::{self, Viewport};
-use crate::sim::{GamePhase, GameSim, PointerInput};
+use crate::rendering::{self as render, Viewport};
+use crate::simulation::{GamePhase, GameSim, PointerInput};
 
 /// Opens the window and runs Sling Worm until closed.
 pub fn run() {

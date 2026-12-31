@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: Full documentation, design decisions, and fix history for this file
-// live in docs/sling-worm.md, section "src/worm.rs"
+// live in docs/sling-worm.md, section "src/physics/worm.rs"
 // ============================================================================
 //! Floppy worm body chain driven by `jiggle_core`'s Verlet solver with two-way
 //! mass coupling and elastic side-wall plane colliders.

@@ -1,0 +1,111 @@
+name: Apply patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      template:
+        description: 'Path to .mdix patch manifest'
+        required: false
+        default: '.mdix/patches/patch.mdix'
+      dry_run:
+        description: 'true = preview only. false = actually write + commit.'
+        required: false
+        type: choice
+        default: 'true'
+        options:
+          - 'true'
+          - 'false'
+      file_strategy:
+        description: 'How to handle existing files'
+        required: false
+        type: choice
+        default: 'overwrite'
+        options:
+          - 'overwrite'
+          - 'skip'
+          - 'backup'
+          - 'rename'
+  push:
+    paths:
+      - '.mdix/patches/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-patch
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    name: Apply patch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEMPLATE_PATH: ${{ inputs.template || '.mdix/patches/patch.mdix' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'true' }}
+      FILE_STRATEGY: ${{ inputs.file_strategy || 'overwrite' }}
+    steps:
+      - name: Clone repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          echo "AUTH_HEADER=AUTHORIZATION: basic $auth" >> "$GITHUB_ENV"
+          repo_dir="$RUNNER_TEMP/repo"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" clone \
+            --branch "$GITHUB_REF_NAME" \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "$repo_dir"
+          echo "REPO_DIR=$repo_dir" >> "$GITHUB_ENV"
+          git -C "$repo_dir" log -1 --format='Cloned %H (%s)'
+          git -C "$repo_dir" rev-parse --show-object-format
+
+      - name: Get mdix-scaffold scripts
+        run: git clone --depth 1 https://github.com/Mid-D-Man/mdix-scaffold.git "$RUNNER_TEMP/scaffold"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install midmanstudio-mdix
+        run: |
+          pip install midmanstudio-mdix
+          python3 -c "from midmanstudio.mdix import MdixDatabase; print('midmanstudio-mdix OK')"
+
+      - name: Validate manifest
+        working-directory: ${{ env.REPO_DIR }}
+        run: python3 "$RUNNER_TEMP/scaffold/scripts/generate_structure.py" --template "$TEMPLATE_PATH" --validate-only
+
+      - name: Apply patch
+        working-directory: ${{ env.REPO_DIR }}
+        run: |
+          set -euo pipefail
+          args=(--template "$TEMPLATE_PATH" --file-strategy "$FILE_STRATEGY")
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python3 "$RUNNER_TEMP/scaffold/scripts/generate_structure.py" "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/patch.log"
+          {
+            echo "### Apply patch (dry run: $DRY_RUN)"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/patch.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit and push
+        if: ${{ env.DRY_RUN != 'true' }}
+        working-directory: ${{ env.REPO_DIR }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git status --short
+          git commit -m "chore: apply patch from $TEMPLATE_PATH [skip ci]"
+          git -c "http.extraheader=$AUTH_HEADER" push origin "HEAD:refs/heads/$GITHUB_REF_NAME"

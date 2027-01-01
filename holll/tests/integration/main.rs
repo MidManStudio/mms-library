@@ -5,6 +5,7 @@
 
 //! One test binary for the crate, split by area.
 
+mod anim;
 mod arena;
 mod board;
 mod controller;

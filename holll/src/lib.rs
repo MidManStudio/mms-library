@@ -6,6 +6,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod anim;
 pub mod app;
 mod input;
 pub mod net;

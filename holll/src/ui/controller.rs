@@ -113,9 +113,7 @@ impl Controller {
             return None;
         }
         let from = self.selected?;
-        self.game
-            .is_legal_capture(from, at)
-            .then_some((from, at))
+        self.game.is_legal_capture(from, at).then_some((from, at))
     }
 
     /// Applies a capture after the attacker wins the 3D arena duel.

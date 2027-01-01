@@ -409,6 +409,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gfx-testbed"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "cmake",
+ "mid-math",
+ "sola-raylib",
+]
+
+[[package]]
 name = "glob"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -427,6 +437,7 @@ dependencies = [
  "cc",
  "cmake",
  "if-addrs",
+ "mid-math",
  "mid-net",
  "mid-net-transport-quinn",
  "mid-net-wire",
@@ -588,6 +599,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "jiggle_core"
+version = "0.0.1"
+source = "git+https://github.com/MidManStudio/unity-chem-sim?rev=ba8343d5cadad22c8d17b4eff92f40aa81e8bb19#ba8343d5cadad22c8d17b4eff92f40aa81e8bb19"
+
+[[package]]
 name = "jni"
 version = "0.22.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -698,6 +714,11 @@ name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
+
+[[package]]
+name = "mid-math"
+version = "0.1.0"
+source = "git+https://github.com/Mid-D-Man/mid-engine?rev=6fae858f1d7385c0c84d6494275f2124a54d2d04#6fae858f1d7385c0c84d6494275f2124a54d2d04"
 
 [[package]]
 name = "mid-net"
@@ -1298,6 +1319,17 @@ name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+
+[[package]]
+name = "sling-worm"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "cmake",
+ "jiggle_core",
+ "mid-math",
+ "sola-raylib",
+]
 
 [[package]]
 name = "smallvec"

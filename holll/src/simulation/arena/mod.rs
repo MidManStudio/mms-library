@@ -3,30 +3,21 @@
 // live in docs/holll/arena.md, section "src/simulation/arena/mod.rs"
 // ============================================================================
 
-//! The 3D duel arena: movement, spells, boost cards, breakable covers, and
-//! practice combat without Raylib.
+//! The duel arena: a fast run, slide, vault and dash over floating platforms,
+//! with spells on top. Plain numbers only, so it runs in tests with no window.
 
-mod aabb;
 pub mod cards;
-pub mod duel;
-mod level;
-mod runner;
+mod combat;
+mod movement;
 pub mod spells;
-pub mod tuning;
-mod vec3;
+mod tuning;
+mod world;
 
-pub use aabb::Aabb;
-pub use cards::{
-    DerivedStats, DraftCard, DraftRound, DraftState, StatBonuses, StatCard, StatKind, BOOST_TIERS,
-    DRAFT_SECONDS,
+pub use cards::*;
+pub use combat::*;
+pub use movement::{
+    facing, find_ledge, Ledge, MoveEvent, MoveInput, Pull, Runner, RunnerModifiers, Vault,
 };
-pub use duel::{
-    ActiveBeam, ActiveEffect, ActiveProjectile, ArenaDuel, DuelOutcome, EffectKind, Enemy,
-    EnemyKind, ForcePullState, SimEvent,
-};
-pub use level::{Arena, Block, BlockKind};
-pub use runner::{MoveEvent, MoveInput, Runner, RunnerModifiers};
-pub use spells::{
-    SpellId, SpellSlot, SpellSpec, ALL_SPELLS, PRIMARY_SPELLS, SECONDARY_SPELLS,
-};
-pub use vec3::Vec3;
+pub use spells::*;
+pub use tuning::*;
+pub use world::{Aabb, Arena, Block, BlockKind, IcePatch, IceRing, Scenery, Surface, WaterOrb};

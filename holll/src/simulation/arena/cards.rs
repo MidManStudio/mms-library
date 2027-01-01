@@ -6,7 +6,7 @@
 //! Stat boost cards (`+5`, `+10`, `+25`, `+50`, `+100`) and the three-round
 //! pre-duel hidden card draft with horizontal flip reveal.
 
-use super::runner::RunnerModifiers;
+use super::movement::RunnerModifiers;
 use super::spells::{SpellId, PRIMARY_SPELLS, SECONDARY_SPELLS};
 use super::tuning::{BASE_HEALTH, BASE_MANA};
 

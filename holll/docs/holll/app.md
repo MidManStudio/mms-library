@@ -16,7 +16,7 @@ Rust export, so the symbol survives linking.
 ### `src/lib.rs`
 
 **What it does:** Module list and the public `run`. Unsafe code is denied for the
-crate and allowed only in `app/android.rs`.
+crate and allowed only in `app/android.rs` and `rendering/arena/gpu.rs`.
 
 ### `src/main.rs`
 
@@ -28,7 +28,8 @@ crate and allowed only in `app/android.rs`.
 draw.
 
 **Decisions:** Android asks for a 0 by 0 window, which Raylib replaces with the
-display size. A fixed size would be letterboxed.
+display size. A fixed size would be letterboxed. The arena's shaders and meshes
+are loaded once, after the window opens.
 
 ### `src/app/state.rs`
 

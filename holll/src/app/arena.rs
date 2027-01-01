@@ -7,9 +7,10 @@
 //! draft with flip reveal, 3D arena play, pause, and result handoff back to
 //! the board.
 
-use crate::simulation::arena::cards::DraftState;
-use crate::simulation::arena::duel::{ArenaDuel, DuelInput, DuelOutcome};
-use crate::simulation::arena::spells::SpellId;
+use crate::anim::{Cue, Hands, HandsInput, LedgeGrip, ViewPose, ViewRig, WallTouch};
+use crate::simulation::arena::{
+    ArenaDuel, DraftState, DuelInput, DuelOutcome, MoveEvent, SimEvent, SpellId,
+};
 use crate::simulation::board::{Coord, Player};
 use crate::ui::arena::{ArenaHudLayout, DraftLayout, PauseLayout, ResultLayout};
 use crate::ui::geometry::{Point, Size};
@@ -48,6 +49,11 @@ pub struct ArenaState {
     pub phase: ArenaPhase,
     pub draft: DraftState,
     pub duel: ArenaDuel,
+    pub hands: Hands,
+    pub view: ViewPose,
+    view_rig: ViewRig,
+    /// Seconds the duel screen has run, for shader motion.
+    pub clock: f32,
 }
 
 impl ArenaState {
@@ -61,11 +67,19 @@ impl ArenaState {
             SpellId::RingOfIce,
             None,
         );
+        let spawn_eye = duel.eye_position();
         ArenaState {
             target,
             phase: ArenaPhase::Draft,
             draft,
             duel,
+            hands: Hands::new(),
+            view: ViewPose {
+                eye: spawn_eye,
+                ..ViewPose::default()
+            },
+            view_rig: ViewRig::default(),
+            clock: 0.0,
         }
     }
 
@@ -86,13 +100,37 @@ impl ArenaState {
                 }
             }
             ArenaPhase::Playing => {
-                let _ = self.duel.step_frame(input, dt);
+                let events = self.duel.step_frame(input, dt);
+                self.animate(&events, dt);
                 if self.duel.outcome != DuelOutcome::Ongoing {
                     self.phase = ArenaPhase::Result;
                 }
             }
             ArenaPhase::Paused | ArenaPhase::Result => {}
         }
+    }
+
+    /// Feeds what happened into the hands and camera.
+    fn animate(&mut self, events: &[SimEvent], dt: f32) {
+        self.clock += dt;
+        for event in events {
+            let cue = match *event {
+                SimEvent::SpellCast(spell) => Cue::for_spell(spell),
+                SimEvent::Punch { left } => Some(Cue::Punch { left }),
+                SimEvent::PullStarted => Some(Cue::Pull),
+                SimEvent::Move(
+                    MoveEvent::Jumped | MoveEvent::LongJumped | MoveEvent::WallJumped,
+                ) => Some(Cue::Jumped),
+                SimEvent::Move(MoveEvent::Landed) => Some(Cue::Landed),
+                SimEvent::Move(MoveEvent::Dashed) => Some(Cue::Dashed),
+                _ => None,
+            };
+            if let Some(cue) = cue {
+                self.hands.cue(cue);
+            }
+        }
+        self.view = self.view_rig.update(&self.duel, dt);
+        self.hands.update(&hands_input(&self.duel, self.view, dt));
     }
 
     pub fn toggle_pause(&mut self) {
@@ -172,5 +210,34 @@ impl ArenaState {
             self.duel.apply_boost(card);
         }
         self.phase = ArenaPhase::Playing;
+        // Settle the camera and hands before the first drawn frame.
+        self.animate(&[], 1.0 / 60.0);
+    }
+}
+
+fn hands_input(duel: &ArenaDuel, view: ViewPose, dt: f32) -> HandsInput {
+    let runner = &duel.runner;
+    HandsInput {
+        dt,
+        eye: view.eye,
+        yaw: view.yaw,
+        pitch: view.pitch,
+        roll: view.roll,
+        velocity: runner.velocity(),
+        grounded: runner.grounded(),
+        sliding: runner.sliding(),
+        swimming: runner.in_water(),
+        grip: runner.vault().map(|vault| LedgeGrip {
+            point: vault.ledge.point,
+            normal: vault.ledge.normal,
+            progress: vault.progress(),
+        }),
+        wall: runner
+            .is_wall_sliding()
+            .then(|| runner.wall_point().zip(runner.wall()))
+            .flatten()
+            .map(|(point, normal)| WallTouch { point, normal }),
+        pull: duel.force_pull.map(|pull| pull.target_point),
+        guard: duel.magma_timer > 0.0 || duel.shield_timer > 0.0,
     }
 }

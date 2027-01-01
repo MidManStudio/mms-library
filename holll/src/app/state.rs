@@ -6,7 +6,7 @@
 use super::arena::{ArenaAction, ArenaState, CaptureTarget};
 use super::online::Online;
 use crate::net::{Msg, Network, NoNetwork};
-use crate::simulation::arena::duel::DuelOutcome;
+use crate::simulation::arena::DuelOutcome;
 use crate::simulation::board::Player;
 use crate::simulation::rules::{coin_flip, Game, Phase};
 use crate::ui::controller::{Controller, Outcome, Tap};
@@ -139,7 +139,9 @@ impl AppState {
                 if let Some(session) = self.session.as_mut() {
                     match outcome {
                         DuelOutcome::AttackerWon => {
-                            let _ = session.controller.finish_capture_won(target.from, target.to);
+                            let _ = session
+                                .controller
+                                .finish_capture_won(target.from, target.to);
                         }
                         DuelOutcome::DefenderWon => {
                             let _ = session

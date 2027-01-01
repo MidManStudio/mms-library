@@ -20,21 +20,33 @@ mod widgets;
 use sola_raylib::prelude::*;
 
 use crate::app::state::AppState;
-use crate::input::arena::TouchLookState;
+use crate::input::arena::TouchState;
 use crate::simulation::rules::Phase;
 use crate::ui::layout::Layout;
 
-pub use arena::load_highp_shader;
+pub use arena::ArenaGfx;
+
+/// Work that must happen before the frame is begun.
+pub fn prepare(
+    rl: &mut RaylibHandle,
+    thread: &RaylibThread,
+    state: &AppState,
+    arena_gfx: &mut ArenaGfx,
+) {
+    if let Some(arena_state) = state.arena() {
+        arena::render_offscreen(rl, thread, arena_state, arena_gfx);
+    }
+}
 
 pub fn draw(
     d: &mut RaylibDrawHandle<'_>,
     state: &AppState,
     time: f64,
-    arena_shader: Option<&mut Shader>,
-    touch: &TouchLookState,
+    arena_gfx: &mut ArenaGfx,
+    touch: &TouchState,
 ) {
     if let Some(arena_state) = state.arena() {
-        arena::draw(d, state.size(), arena_state, time, arena_shader, touch);
+        arena::draw(d, state.size(), arena_state, arena_gfx, touch);
         return;
     }
     d.clear_background(theme::BACKGROUND);

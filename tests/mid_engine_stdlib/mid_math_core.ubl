@@ -1,7 +1,7 @@
 // ============================================================================
 // NOTICE: mid-math core scalar/pointer FFI wrapper for Ubel Stratum
 //         (tests/mid_engine_stdlib/mid_math_core.ubl)
-// Source: Mid-D-Man/mid-engine crates/mid-math/src/ffi/ (159 callable C exports):
+// Source: Mid-D-Man/mid-engine@9f830d0 crates/mid-math/src/ffi/ (159 callable C exports):
 //   noise.rs (35), wide_batch.rs (33), storage.rs (53), rng.rs (15),
 //   helpers.rs (10), curves.rs (8), color.rs (3), camera.rs (2).
 // Designed as a self-contained Wave 2 package candidate for `summons`.

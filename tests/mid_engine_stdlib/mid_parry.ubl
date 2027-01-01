@@ -1,21 +1,25 @@
 // ============================================================================
 // NOTICE: mid-parry FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_parry.ubl)
-// Source: Mid-D-Man/mid-engine crates/mid-parry/src/ffi/{shapes,queries,ray}.rs (16 C exports).
+// Source: Mid-D-Man/mid-engine@9f830d0 crates/mid-parry/src/ffi/
+//         {shapes (6), queries (12), ray (4), point (5), sweep (4)} = 31 C exports.
 // Designed as a self-contained Wave 2 package candidate for `summons`.
 // D31: every extern fn call and Ptr<T> stays inside @tier(low).
 // ============================================================================
 // Struct pointer layouts (note CVec3 is 16 B: x, y, z, _pad as f32):
-//   CPose3 (32 B):    translation CVec3 (0..16), rotation CQuat xyzw (16..32)
-//   CAabb3 (32 B):    mins CVec3 (0..16), maxs CVec3 (16..32)
-//   CBall (4 B):      radius f32 (0)
-//   CCapsule (8 B):   half_height f32 (0), radius f32 (4)
-//   CCuboid (16 B):   half_extents CVec3 (0..16)
-//   CCylinder (8 B):  half_height f32 (0), radius f32 (4)
-//   CCone (8 B):      half_height f32 (0), radius f32 (4)
-//   CContact (68 B):  point1 CVec3 (0), point2 CVec3 (16), normal1 CVec3 (32),
-//                     normal2 CVec3 (48), dist f32 (64)
-//   CRay3 (32 B):     origin CVec3 (0..16), dir CVec3 (16..32)
-//   CRayHit (20 B):   time_of_impact f32 (0), normal CVec3 (4..20)
+//   CPose3 (32 B):           translation CVec3 (0..16), rotation CQuat xyzw (16..32)
+//   CAabb3 (32 B):           mins CVec3 (0..16), maxs CVec3 (16..32)
+//   CBall (4 B):             radius f32 (0)
+//   CCapsule (8 B):          half_height f32 (0), radius f32 (4)
+//   CCuboid (16 B):          half_extents CVec3 (0..16)
+//   CCylinder (8 B):         half_height f32 (0), radius f32 (4)
+//   CCone (8 B):             half_height f32 (0), radius f32 (4)
+//   CContact (68 B):         point1 CVec3 (0), point2 CVec3 (16), normal1 CVec3 (32),
+//                            normal2 CVec3 (48), dist f32 (64)
+//   CRay3 (32 B):            origin CVec3 (0..16), dir CVec3 (16..32)
+//   CRayHit (20 B):          time_of_impact f32 (0), normal CVec3 (4..20)
+//   CPointProjection (20 B): point CVec3 (0..16), is_inside i32 (16)
+//   CShapeCastHit (72 B):    time_of_impact f32 (0), witness1 CVec3 (4), witness2 CVec3 (20),
+//                            normal1 CVec3 (36), normal2 CVec3 (52), status i32 (68)
 
 @link("mid_parry")
 @link("gcc_s")
@@ -36,10 +40,25 @@ extern fn mid_parry_contact_ball_ball(pos1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>,
 extern fn mid_parry_contact_ball_cuboid(pos1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, prediction: f32, out_hit: Ptr<i32>, out_contact: Ptr<u8>) i32
 extern fn mid_parry_contact_cuboid_cuboid(pos1: Ptr<u8>, c1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, prediction: f32, out_hit: Ptr<i32>, out_contact: Ptr<u8>) i32
 extern fn mid_parry_contact_capsule_cuboid(pos1: Ptr<u8>, cap1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, prediction: f32, out_hit: Ptr<i32>, out_contact: Ptr<u8>) i32
+extern fn mid_parry_intersects_ball_ball(pos1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, b2: Ptr<u8>, out_intersects: Ptr<i32>) i32
+extern fn mid_parry_intersects_ball_cuboid(pos1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_intersects: Ptr<i32>) i32
+extern fn mid_parry_intersects_cuboid_cuboid(pos1: Ptr<u8>, c1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_intersects: Ptr<i32>) i32
+extern fn mid_parry_intersects_capsule_cuboid(pos1: Ptr<u8>, cap1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_intersects: Ptr<i32>) i32
+extern fn mid_parry_distance_capsule_cuboid(pos1: Ptr<u8>, cap1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_distance: Ptr<f32>) i32
+extern fn mid_parry_distance_cuboid_cuboid(pos1: Ptr<u8>, c1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_distance: Ptr<f32>) i32
 extern fn mid_parry_ray_cast_aabb(aabb: Ptr<u8>, ray: Ptr<u8>, max_toi: f32, solid: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32
 extern fn mid_parry_ray_cast_ball(pose: Ptr<u8>, ball: Ptr<u8>, ray: Ptr<u8>, max_toi: f32, solid: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32
 extern fn mid_parry_ray_cast_cuboid(pose: Ptr<u8>, cuboid: Ptr<u8>, ray: Ptr<u8>, max_toi: f32, solid: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32
 extern fn mid_parry_ray_cast_capsule(pose: Ptr<u8>, capsule: Ptr<u8>, ray: Ptr<u8>, max_toi: f32, solid: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32
+extern fn mid_parry_project_point_ball(pose: Ptr<u8>, ball: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32
+extern fn mid_parry_project_point_cuboid(pose: Ptr<u8>, cuboid: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32
+extern fn mid_parry_project_point_capsule(pose: Ptr<u8>, capsule: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32
+extern fn mid_parry_project_point_cylinder(pose: Ptr<u8>, cylinder: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32
+extern fn mid_parry_project_point_cone(pose: Ptr<u8>, cone: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32
+extern fn mid_parry_cast_ball_ball(pos1: Ptr<u8>, vel1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, vel2: Ptr<u8>, b2: Ptr<u8>, max_toi: f32, stop_at_penetration: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32
+extern fn mid_parry_cast_ball_cuboid(pos1: Ptr<u8>, vel1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, vel2: Ptr<u8>, c2: Ptr<u8>, max_toi: f32, stop_at_penetration: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32
+extern fn mid_parry_cast_cuboid_cuboid(pos1: Ptr<u8>, vel1: Ptr<u8>, c1: Ptr<u8>, pos2: Ptr<u8>, vel2: Ptr<u8>, c2: Ptr<u8>, max_toi: f32, stop_at_penetration: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32
+extern fn mid_parry_cast_capsule_cuboid(pos1: Ptr<u8>, vel1: Ptr<u8>, cap1: Ptr<u8>, pos2: Ptr<u8>, vel2: Ptr<u8>, c2: Ptr<u8>, max_toi: f32, stop_at_penetration: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32
 
 @tier(low) {
     fn status_ok() i32 {
@@ -56,6 +75,18 @@ extern fn mid_parry_ray_cast_capsule(pose: Ptr<u8>, capsule: Ptr<u8>, ray: Ptr<u
     }
     fn status_unsupported() i32 {
         return -4
+    }
+    fn cast_out_of_iterations() i32 {
+        return 0
+    }
+    fn cast_converged() i32 {
+        return 1
+    }
+    fn cast_failed() i32 {
+        return 2
+    }
+    fn cast_penetrating_or_within_target() i32 {
+        return 3
     }
 
     fn aabb_intersects(a: Ptr<u8>, b: Ptr<u8>, out_intersects: Ptr<i32>) i32 {
@@ -94,6 +125,24 @@ extern fn mid_parry_ray_cast_capsule(pose: Ptr<u8>, capsule: Ptr<u8>, ray: Ptr<u
     fn contact_capsule_cuboid(pos1: Ptr<u8>, cap1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, prediction: f32, out_hit: Ptr<i32>, out_contact: Ptr<u8>) i32 {
         return unsafe { mid_parry_contact_capsule_cuboid(pos1, cap1, pos2, c2, prediction, out_hit, out_contact) }
     }
+    fn intersects_ball_ball(pos1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, b2: Ptr<u8>, out_intersects: Ptr<i32>) i32 {
+        return unsafe { mid_parry_intersects_ball_ball(pos1, b1, pos2, b2, out_intersects) }
+    }
+    fn intersects_ball_cuboid(pos1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_intersects: Ptr<i32>) i32 {
+        return unsafe { mid_parry_intersects_ball_cuboid(pos1, b1, pos2, c2, out_intersects) }
+    }
+    fn intersects_cuboid_cuboid(pos1: Ptr<u8>, c1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_intersects: Ptr<i32>) i32 {
+        return unsafe { mid_parry_intersects_cuboid_cuboid(pos1, c1, pos2, c2, out_intersects) }
+    }
+    fn intersects_capsule_cuboid(pos1: Ptr<u8>, cap1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_intersects: Ptr<i32>) i32 {
+        return unsafe { mid_parry_intersects_capsule_cuboid(pos1, cap1, pos2, c2, out_intersects) }
+    }
+    fn distance_capsule_cuboid(pos1: Ptr<u8>, cap1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_distance: Ptr<f32>) i32 {
+        return unsafe { mid_parry_distance_capsule_cuboid(pos1, cap1, pos2, c2, out_distance) }
+    }
+    fn distance_cuboid_cuboid(pos1: Ptr<u8>, c1: Ptr<u8>, pos2: Ptr<u8>, c2: Ptr<u8>, out_distance: Ptr<f32>) i32 {
+        return unsafe { mid_parry_distance_cuboid_cuboid(pos1, c1, pos2, c2, out_distance) }
+    }
     fn ray_cast_aabb(aabb: Ptr<u8>, ray: Ptr<u8>, max_toi: f32, solid: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32 {
         return unsafe { mid_parry_ray_cast_aabb(aabb, ray, max_toi, solid, out_hit, out_result) }
     }
@@ -105,5 +154,32 @@ extern fn mid_parry_ray_cast_capsule(pose: Ptr<u8>, capsule: Ptr<u8>, ray: Ptr<u
     }
     fn ray_cast_capsule(pose: Ptr<u8>, capsule: Ptr<u8>, ray: Ptr<u8>, max_toi: f32, solid: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32 {
         return unsafe { mid_parry_ray_cast_capsule(pose, capsule, ray, max_toi, solid, out_hit, out_result) }
+    }
+    fn project_point_ball(pose: Ptr<u8>, ball: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32 {
+        return unsafe { mid_parry_project_point_ball(pose, ball, point, solid, out_projection) }
+    }
+    fn project_point_cuboid(pose: Ptr<u8>, cuboid: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32 {
+        return unsafe { mid_parry_project_point_cuboid(pose, cuboid, point, solid, out_projection) }
+    }
+    fn project_point_capsule(pose: Ptr<u8>, capsule: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32 {
+        return unsafe { mid_parry_project_point_capsule(pose, capsule, point, solid, out_projection) }
+    }
+    fn project_point_cylinder(pose: Ptr<u8>, cylinder: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32 {
+        return unsafe { mid_parry_project_point_cylinder(pose, cylinder, point, solid, out_projection) }
+    }
+    fn project_point_cone(pose: Ptr<u8>, cone: Ptr<u8>, point: Ptr<u8>, solid: i32, out_projection: Ptr<u8>) i32 {
+        return unsafe { mid_parry_project_point_cone(pose, cone, point, solid, out_projection) }
+    }
+    fn cast_ball_ball(pos1: Ptr<u8>, vel1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, vel2: Ptr<u8>, b2: Ptr<u8>, max_toi: f32, stop_at_penetration: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32 {
+        return unsafe { mid_parry_cast_ball_ball(pos1, vel1, b1, pos2, vel2, b2, max_toi, stop_at_penetration, out_hit, out_result) }
+    }
+    fn cast_ball_cuboid(pos1: Ptr<u8>, vel1: Ptr<u8>, b1: Ptr<u8>, pos2: Ptr<u8>, vel2: Ptr<u8>, c2: Ptr<u8>, max_toi: f32, stop_at_penetration: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32 {
+        return unsafe { mid_parry_cast_ball_cuboid(pos1, vel1, b1, pos2, vel2, c2, max_toi, stop_at_penetration, out_hit, out_result) }
+    }
+    fn cast_cuboid_cuboid(pos1: Ptr<u8>, vel1: Ptr<u8>, c1: Ptr<u8>, pos2: Ptr<u8>, vel2: Ptr<u8>, c2: Ptr<u8>, max_toi: f32, stop_at_penetration: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32 {
+        return unsafe { mid_parry_cast_cuboid_cuboid(pos1, vel1, c1, pos2, vel2, c2, max_toi, stop_at_penetration, out_hit, out_result) }
+    }
+    fn cast_capsule_cuboid(pos1: Ptr<u8>, vel1: Ptr<u8>, cap1: Ptr<u8>, pos2: Ptr<u8>, vel2: Ptr<u8>, c2: Ptr<u8>, max_toi: f32, stop_at_penetration: i32, out_hit: Ptr<i32>, out_result: Ptr<u8>) i32 {
+        return unsafe { mid_parry_cast_capsule_cuboid(pos1, vel1, cap1, pos2, vel2, c2, max_toi, stop_at_penetration, out_hit, out_result) }
     }
 }

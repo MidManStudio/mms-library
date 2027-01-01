@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: mid-geom FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_geom.ubl)
-// Source: Mid-D-Man/mid-engine crates/mid-geom/src/ffi_mesh.rs (47 callable C exports)
+// Source: Mid-D-Man/mid-engine@9f830d0 crates/mid-geom/src/ffi_mesh.rs (47 callable C exports)
 //         + crates/mid-geom/src/ffi.rs (44 by-value shape exports cataloged below).
 // Designed as a self-contained Wave 2 package candidate for `summons`.
 // D31: every extern fn call and Ptr<T> stays inside @tier(low).

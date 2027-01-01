@@ -1,7 +1,7 @@
 <!--
 NOTICE: Experimental mid-engine standard library wrappers for Ubel Stratum.
 Wave 1 and Wave 2 cover core foundation, geometry, collision, string utilities,
-and scalar/pointer math exports verified 1:1 against Mid-D-Man/mid-engine.
+and scalar/pointer math exports verified 1:1 against Mid-D-Man/mid-engine@9f830d0.
 -->
 
 # Experimental Mid Engine Standard Library for Ubel Stratum
@@ -23,12 +23,12 @@ user generics, and by-value `#[repr(C)]` structs so files match current `ubel_ll
 | `mid_ecs.ubl` | `mid-ecs` | 90 | Full world, hierarchy, commands, queries, change/removal tracking, spans, resources, clone/copy |
 | `jiggle_core.ubl` | `jiggle_core` (`unity-chem-sim`) | 7 | ABI v2 Verlet chain solver and layout probes |
 
-## Wave 2 — Current (255 callable C exports)
+## Wave 2 — Current (270 callable C exports)
 
 | File | Source Crate | Callable | Deferred (by-value) | Notes |
 |---|---|---:|---:|---|
 | `mid_geom.ubl` | `mid-geom` | 47 | 44 | All `ffi_mesh.rs` handle/mesh/raycast/GPU-streams/instances exports; `ffi.rs` value shapes cataloged |
-| `mid_parry.ubl` | `mid-parry` | 16 | 0 | All shape AABB, distance, contact, and ray-cast queries (pointer-based, 100% ready) |
+| `mid_parry.ubl` | `mid-parry` | 31 | 0 | All `shapes` (6), `queries` (12), `ray` (4), `point` (5), `sweep` (4) exports (pointer-based, 100% ready) |
 | `mid_common_str.ubl` | `mid-common` | 33 | 6 | `CFixedStr32/64/256` ops, `flip_side_name`, `split_name_number`, `uniquename`, edit/fuzzy match, `MidStringSearch`; needs `staticlib`/`cdylib` re-export |
 | `mid_math_core.ubl` | `mid-math` | 159 | 1213 | `noise` (35), `wide_batch` SIMD (33), `storage` f16/bf16/f8/bitmask (53), `rng` ptr-state (15), `helpers` angles (10), `curves` ptr/scalar (8), `color` LogLuv (3), `camera` ptr/scalar (2) |
 

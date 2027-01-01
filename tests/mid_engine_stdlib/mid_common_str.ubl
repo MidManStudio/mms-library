@@ -1,6 +1,6 @@
 // ============================================================================
 // NOTICE: mid-common string FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_common_str.ubl)
-// Source: Mid-D-Man/mid-engine crates/mid-common/src/ffi/string.rs (33 callable + 6 deferred C exports).
+// Source: Mid-D-Man/mid-engine@9f830d0 crates/mid-common/src/ffi/string.rs (33 callable + 6 deferred C exports).
 // Designed as a self-contained Wave 2 package candidate for `summons`.
 // D31: every extern fn call and Ptr<T> stays inside @tier(low).
 // ============================================================================

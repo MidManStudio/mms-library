@@ -1,31 +1,22 @@
-// Removes holll files replaced by the arena rework. Run after the bundle.
+// One-time cleanup after gfx-testbed moved into shared/ and scenes/.
+// Run "Apply replacements" with template set to .mdix/cleanup.mdix
 
 @CONFIG(
   version    -> "1.0.0"
-  features   -> "quickfuncs,data"
   debug_mode -> "off"
 )
 
 @QUICKFUNCS(
-  ~delete_file<object>(_path) { return { path = _path } }
+  ~delete_file<object>(path) { return { path = path } }
 )
 
 @DATA(
   delete_files::
-    delete_file("holll/src/action.rs")
-    delete_file("holll/src/board.rs")
-    delete_file("holll/src/game.rs")
-    delete_file("holll/tests/board_tests.rs")
-    delete_file("holll/tests/rules_tests.rs")
-    delete_file("holll/src/simulation/arena/aabb.rs")
-    delete_file("holll/src/simulation/arena/duel.rs")
-    delete_file("holll/src/simulation/arena/level.rs")
-    delete_file("holll/src/simulation/arena/runner.rs")
-    delete_file("holll/src/simulation/arena/vec3.rs")
-    delete_file("holll/docs/handover/arena-wip/README.md")
-    delete_file("holll/docs/handover/arena-wip/aabb.rs")
-    delete_file("holll/docs/handover/arena-wip/level.rs")
-    delete_file("holll/docs/handover/arena-wip/mod.rs")
-    delete_file("holll/docs/handover/arena-wip/runner.rs")
-    delete_file("holll/docs/handover/arena-wip/tuning.rs")
+    delete_file("gfx-testbed/src/config.rs")
+    delete_file("gfx-testbed/src/hud.rs")
+    delete_file("gfx-testbed/src/meshing.rs")
+    delete_file("gfx-testbed/src/render.rs")
+    delete_file("gfx-testbed/src/settings.rs")
+    delete_file("gfx-testbed/src/shaders.rs")
+    delete_file("gfx-testbed/src/world.rs")
 )

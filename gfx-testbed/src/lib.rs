@@ -9,12 +9,7 @@
 #[cfg(target_os = "android")]
 mod android;
 mod app;
-pub mod config;
-mod hud;
-pub mod meshing;
-mod render;
-pub mod settings;
-mod shaders;
-pub mod world;
+mod scenes;
+pub mod shared;
 
 pub use app::run;

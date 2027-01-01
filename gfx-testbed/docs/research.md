@@ -3,32 +3,7 @@
 Written 2026-12-30. Target phone: Samsung SM-A135F (Galaxy A13 4G), Exynos 850,
 Mali-G52, 1080x2408, Android 14, 32-bit ABIs only.
 
-## Reference videos
-
-Audio was transcribed offline, so small wording errors are possible.
-
-**Procedural world** (40 s, Italian audio, English captions). A 3D grid of
-points defines the land. On its own that looks blocky, so the author wraps a
-smooth quad skin around it using code from their building system, then adds
-grass, trees and flowers. The world generates endlessly and handmade places such
-as villages can be stamped at any point. The skin looks like surface nets; the
-video does not name the method.
-
-**Grass** (128 s, Quest 2).
-- Cards with a clump of blades, with the mesh trimmed to cut empty pixels.
-- Chunks culled by distance and by view.
-- Light painted into a greyscale texture, multiplied by a two-colour gradient.
-- Rays from above make a per-chunk mask (no grass on roads or buildings).
-- A per-chunk colour map makes dry patches.
-
-**Water** (22 s, captions only). A flat sheet and one packed cellular noise
-texture, scrolled, with no simulation. Scrolling alone looks dead, so the flow
-bends around stones and foam appears on contact. The waterfall is the same sheet
-folded.
-
-**Dungeons** (625 s, German audio, Godot add-on). Random rooms are pushed apart
-until none overlap, doors are joined by pathfinding, union-find checks that
-everything is reachable, and stairs are added until floors connect.
+What each reference video shows is in [references.md](references.md).
 
 ## Decisions for milestone 1
 
@@ -82,11 +57,42 @@ detail seams by itself.
 
 ## Next experiments
 
-1. Measure blades against cards at each density on the phone.
-2. Grass LOD: fewer, wider blades far away.
-3. Terrain at 1 m near the camera for sharper shadows.
-4. Surface nets chunks for cliffs, then water with a flow map.
-5. ES 3.0 and instancing, only if vertex memory becomes the limit.
+1. Long grass after Ghost of Tsushima: curved blades, clumps, fewer blades far
+   away.
+2. A sky with sun and clouds, then a snow zone with trails.
+3. Coarser terrain far away in the Blocks scene, which has four times the
+   ground triangles of the meadow.
+4. Per pixel cliff rock, if the per vertex edges look soft on the phone.
+5. Leaf cards on near trees at Ultra.
+
+## Checked for later
+
+**Unity Adaptive Probe Volumes.** Baked probes placed automatically in 4x4x4
+bricks, denser near geometry, stored in 3D textures and blended per pixel from
+the 8 nearest, with compressed spherical harmonics. The idea carries over; the
+per pixel 3D texture reads do not suit this GPU. Our version would be a coarse
+probe grid read per vertex when the meshes are built.
+
+**Signed distance fields.** Unreal ray marches them for soft shadows and sky
+occlusion, aimed at desktop GPUs. On this phone the useful form is a small 2D
+distance texture over the ground (shore foam, grass masks, soft shadows), not per
+pixel marching.
+
+**Gaussian splatting.** Depth sorting every frame is the main cost on mobile, and
+current mobile work is about avoiding it. Not a way to draw this world on a
+Mali-G52. Worth a single prop as an experiment at most.
+
+## mid-engine alignment
+
+mid-engine's rendering research names this phone as its reference and lists
+measured 3D performance on its GPU as unknown. The testbed's numbers can answer
+that. To keep the code liftable: generation produces plain arrays (`MeshData`),
+and only `shared/gpu.rs` touches the GPU.
+
+## Measured on the phone
+
+Milestone 1, 2026-12-30: card grass at density 4 and 64 m ran at 59 fps with
+120k triangles and 63 draws, CPU 4 ms per frame.
 
 ## Sources
 
@@ -103,3 +109,8 @@ detail seams by itself.
 - https://gamedev.net/forums/topic/719387-surface-nets-lod-chunk-structure
 - https://www.Github.com/raysan5/raylib/issues/3487
 - https://www.gsmarena.com/samsung_galaxy_a13-11402.php
+- https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/probevolumes-concept.html
+- https://discussions.unity.com/t/adaptive-probe-volume-urp-leaks-other-weird-behaviors/1547559
+- https://dev.epicgames.com/documentation/unreal-engine/mesh-distance-fields-in-unreal-engine
+- https://arxiv.org/html/2603.11531v1
+- https://arxiv.org/html/2511.16298v1

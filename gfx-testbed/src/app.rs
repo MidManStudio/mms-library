@@ -2,107 +2,69 @@
 // NOTICE: Full documentation, design decisions, and fix history for this file
 // live in docs/gfx-testbed.md, section "src/app.rs"
 // ============================================================================
-//! Window, camera, input and the main loop.
+//! Window, scene switching and the main loop.
 
-use std::f32::consts::FRAC_PI_2;
+use std::rc::Rc;
 use std::time::Instant;
 
-use mid_math::Vec3;
+use sola_raylib::ffi;
 use sola_raylib::prelude::*;
 
-use crate::config::{ANDROID_SIZE, CIRCUIT_RADIUS, DESKTOP_SIZE, SKY, WORLD_SIZE};
-use crate::hud::{self, FrameStats, Info};
-use crate::render::Renderer;
-use crate::settings::{button_at, Settings};
-use crate::world::World;
+use crate::scenes;
+use crate::shared::config::{ANDROID_SIZE, DESKTOP_SIZE, SKY, WIND};
+use crate::shared::field::{push_out, Field, FAR, FOV, NEAR};
+use crate::shared::gpu::{GpuMesh, Kit, View};
+use crate::shared::hud::{self, FrameStats, Info};
+use crate::shared::input::{Controls, Touches};
+use crate::shared::player::{body, Env, Player};
+use crate::shared::settings::{Settings, ViewMode};
+use crate::shared::world::World;
 
-/// The camera, either flying a fixed circuit or driven by touch.
-struct Rig {
-    x: f32,
-    y: f32,
-    z: f32,
-    yaw: f32,
-    pitch: f32,
-    last_drag: Option<(f32, f32)>,
-    drag_blocked: bool,
+/// The requested screen size and the window buffer behind it. On Android the
+/// buffer takes the window's shape, which differs when a notch takes space.
+#[derive(Clone, Copy)]
+struct Display {
+    screen: (i32, i32),
+    buffer: (i32, i32),
 }
 
-impl Rig {
-    fn new(world: &World) -> Self {
-        let centre = WORLD_SIZE as f32 / 2.0;
-        Self {
-            x: centre,
-            y: world.height(centre, centre) + 2.6,
-            z: centre,
-            yaw: 0.0,
-            pitch: -0.14,
-            last_drag: None,
-            drag_blocked: false,
-        }
+#[cfg(target_os = "android")]
+#[allow(unsafe_code)]
+fn buffer_size(screen: (i32, i32)) -> (i32, i32) {
+    extern "C" {
+        fn ANativeWindow_getWidth(window: *mut std::ffi::c_void) -> i32;
+        fn ANativeWindow_getHeight(window: *mut std::ffi::c_void) -> i32;
     }
-
-    /// Taps press buttons. A drag looks around and two fingers walk.
-    fn input(&mut self, rl: &RaylibHandle, settings: &mut Settings) -> bool {
-        let touches = rl.get_touch_point_count();
-        let down = touches > 0 || rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT);
-        let at = if touches > 0 {
-            rl.get_touch_position(0)
+    // SAFETY: the window exists once raylib has initialised.
+    unsafe {
+        let window = ffi::GetWindowHandle();
+        let size = (
+            ANativeWindow_getWidth(window),
+            ANativeWindow_getHeight(window),
+        );
+        if size.0 >= screen.0 && size.1 >= screen.1 {
+            size
         } else {
-            rl.get_mouse_position()
-        };
-        if rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT) {
-            if let Some(button) = button_at(at.x, at.y) {
-                settings.press(button);
-                self.drag_blocked = true;
-            }
+            screen
         }
-        if !down {
-            self.drag_blocked = false;
-            self.last_drag = None;
-        } else if touches >= 2 {
-            self.last_drag = None;
-        } else if !self.drag_blocked && !settings.auto_camera {
-            if let Some((x, y)) = self.last_drag {
-                self.yaw += (at.x - x) * 0.005;
-                self.pitch = (self.pitch - (at.y - y) * 0.004).clamp(-1.0, 0.7);
-            }
-            self.last_drag = Some((at.x, at.y));
-        }
-        !settings.auto_camera && (touches >= 2 || rl.is_key_down(KeyboardKey::KEY_W))
     }
+}
 
-    fn update(&mut self, world: &World, auto: bool, walking: bool, time: f32, dt: f32) {
-        let eye_height = if auto {
-            // The same circuit every run, so numbers can be compared.
-            let angle = time * 0.055;
-            let centre = WORLD_SIZE as f32 / 2.0;
-            self.x = centre + CIRCUIT_RADIUS * angle.cos();
-            self.z = centre + CIRCUIT_RADIUS * angle.sin();
-            self.yaw = angle + FRAC_PI_2;
-            self.pitch = -0.14;
-            2.8
-        } else {
-            if walking {
-                let edge = WORLD_SIZE as f32 - 2.0;
-                self.x = (self.x + self.yaw.cos() * 7.0 * dt).clamp(2.0, edge);
-                self.z = (self.z + self.yaw.sin() * 7.0 * dt).clamp(2.0, edge);
-            }
-            1.7
+#[cfg(not(target_os = "android"))]
+fn buffer_size(screen: (i32, i32)) -> (i32, i32) {
+    screen
+}
+
+impl Display {
+    /// Where a point reported by raylib really is on the drawn screen. Raylib
+    /// assumes a letterbox, and the viewport here fills the buffer instead.
+    fn point(&self, x: f32, y: f32) -> (f32, f32) {
+        let axis = |v: f32, screen: i32, buffer: i32| {
+            (v + (buffer - screen) as f32 / 2.0) * screen as f32 / buffer as f32
         };
-        let target = world.height(self.x, self.z) + eye_height;
-        self.y += (target - self.y) * (dt * 3.0).min(1.0);
-    }
-
-    fn eye(&self) -> Vec3 {
-        Vec3::new(self.x, self.y, self.z)
-    }
-
-    fn target(&self) -> Vec3 {
-        let flat = self.pitch.cos();
-        Vec3::new(
-            self.x + self.yaw.cos() * flat,
-            self.y + self.pitch.sin(),
-            self.z + self.yaw.sin() * flat,
+        (
+            axis(x, self.screen.0, self.buffer.0),
+            axis(y, self.screen.1, self.buffer.1),
         )
     }
 }
@@ -124,8 +86,9 @@ fn gpu_name() -> String {
             std::ffi::CStr::from_ptr(raw).to_string_lossy().into_owned()
         }
     };
-    // GL_RENDERER and GL_VERSION.
-    format!("{} | {}", text(0x1F01), text(0x1F02))
+    // GL_RENDERER and GL_VERSION. Vendors append long build strings.
+    let version: String = text(0x1F02).chars().take(14).collect();
+    format!("{} | {version}", text(0x1F01))
 }
 
 #[cfg(not(target_os = "android"))]
@@ -134,7 +97,7 @@ fn gpu_name() -> String {
 }
 
 /// Desktop only: `GFX_SHOT=name.png` saves a frame and exits, after pressing the
-/// buttons listed in `GFX_PRESS`, for example `0,1,1`.
+/// buttons listed in `GFX_PRESS`, for example `0,6,6`.
 fn capture_request(settings: &mut Settings) -> Option<String> {
     if cfg!(target_os = "android") {
         return None;
@@ -146,7 +109,39 @@ fn capture_request(settings: &mut Settings) -> Option<String> {
     std::env::var("GFX_SHOT").ok()
 }
 
+/// Fingers on the screen, or the mouse on desktop.
+fn points(rl: &RaylibHandle, display: &Display) -> Vec<(i32, f32, f32)> {
+    #[allow(clippy::unnecessary_cast)]
+    let mut points: Vec<(i32, f32, f32)> = (0..rl.get_touch_point_count())
+        .map(|i| {
+            let at = rl.get_touch_position(i);
+            let (x, y) = display.point(at.x, at.y);
+            (rl.get_touch_point_id(i) as i32, x, y)
+        })
+        .collect();
+    if cfg!(not(target_os = "android"))
+        && points.is_empty()
+        && rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT)
+    {
+        let at = rl.get_mouse_position();
+        points.push((0, at.x, at.y));
+    }
+    points
+}
+
+/// WASD, shift and space, for desktop runs.
+fn keyboard(rl: &RaylibHandle, controls: &mut Controls) {
+    let axis = |plus, minus| {
+        f32::from(u8::from(rl.is_key_down(plus))) - f32::from(u8::from(rl.is_key_down(minus)))
+    };
+    controls.forward += axis(KeyboardKey::KEY_W, KeyboardKey::KEY_S);
+    controls.side += axis(KeyboardKey::KEY_D, KeyboardKey::KEY_A);
+    controls.run |= rl.is_key_down(KeyboardKey::KEY_LEFT_SHIFT);
+    controls.jump |= rl.is_key_pressed(KeyboardKey::KEY_SPACE);
+}
+
 /// Opens the window and runs until it is closed.
+#[allow(unsafe_code)]
 pub fn run() {
     let size = if cfg!(target_os = "android") {
         ANDROID_SIZE
@@ -158,15 +153,20 @@ pub fn run() {
         .title("Gfx Testbed")
         .msaa_4x()
         .build();
+    let screen = (rl.get_screen_width(), rl.get_screen_height());
+    let display = Display {
+        screen,
+        buffer: buffer_size(screen),
+    };
     let sky = Color::new(SKY[0], SKY[1], SKY[2], 255);
 
     let started = Instant::now();
-    let world = World::generate();
+    let world = Rc::new(World::generate());
     let bake_ms = started.elapsed().as_secs_f32() * 1000.0;
 
-    // Declared after `rl`, so it is dropped while the GL context still exists.
-    let mut renderer = match Renderer::new(&mut rl, &thread, &world) {
-        Ok(renderer) => renderer,
+    // GPU owners are declared after `rl`, so they are dropped first.
+    let mut kit = match Kit::new(&mut rl, &thread) {
+        Ok(kit) => kit,
         Err(why) => {
             // Shown on screen because a phone has no console.
             while !rl.window_should_close() {
@@ -177,50 +177,118 @@ pub fn run() {
             return;
         }
     };
+    let parts: Vec<GpuMesh> = body().iter().filter_map(GpuMesh::upload).collect();
 
     let gpu = gpu_name();
     let mut settings = Settings::default();
     let shot = capture_request(&mut settings);
-    let mut rig = Rig::new(&world);
+    let mut land = scenes::build(settings.scene, settings.shape, &world);
+    let mut field = Field::new(land.as_ref(), &world, &kit.atlas, settings.tree_detail());
+    let mut built = (settings.scene, settings.shape);
+    let mut player = {
+        let surface = |x, z| land.surface(x, z);
+        Player::new(&Env {
+            surface: &surface,
+            push: &|_, _| {},
+            water: land.water_level(),
+        })
+    };
+    // Desktop captures can start anywhere: `GFX_AT=x,z,yaw`.
+    if let Ok(at) = std::env::var("GFX_AT") {
+        let mut at = at.split(',').filter_map(|v| v.parse::<f32>().ok());
+        if let (Some(x), Some(z), Some(yaw)) = (at.next(), at.next(), at.next()) {
+            player.pos = [x, land.surface(x, z), z];
+            player.yaw = yaw;
+        }
+    }
+    let mut touches = Touches::default();
     let mut frames = FrameStats::default();
     let mut count = 0u32;
 
     while !rl.window_should_close() {
-        let dt = rl.get_frame_time().min(0.1);
+        let dt = rl.get_frame_time().min(0.05);
         if count > 0 {
             frames.push(rl.get_frame_time() * 1000.0);
         }
         let time = rl.get_time() as f32;
-        let walking = rig.input(&rl, &mut settings);
-        rig.update(&world, settings.auto_camera, walking, time, dt);
+        let flat = (screen.0 as f32, screen.1 as f32);
+        let mut controls = touches.read(&points(&rl, &display), flat, &settings);
+        keyboard(&rl, &mut controls);
+        if let Some(button) = controls.tap {
+            settings.press(button);
+        }
 
         let cpu = Instant::now();
-        renderer.stream(&world, rig.eye(), &settings);
-        let screen = (rl.get_screen_width(), rl.get_screen_height());
+        if (settings.scene, settings.shape) != built {
+            built = (settings.scene, settings.shape);
+            land = scenes::build(settings.scene, settings.shape, &world);
+            field = Field::new(land.as_ref(), &world, &kit.atlas, settings.tree_detail());
+        }
+        let surface = |x, z| land.surface(x, z);
+        let push = |p: &mut [f32; 2], r| push_out(land.as_ref(), &world, p, r);
+        let env = Env {
+            surface: &surface,
+            push: &push,
+            water: land.water_level(),
+        };
+        player.update(&env, settings.view, &controls, time, dt);
+        let (eye, target) = player.camera(&env, settings.view);
+        field.update(land.as_ref(), &world, eye, &settings);
+        let view = View {
+            eye,
+            target,
+            aspect: flat.0 / flat.1,
+            time,
+            wind: WIND,
+            pusher: player.pusher(settings.view),
+        };
         {
             let mut d = rl.begin_drawing(&thread);
+            // SAFETY: plain GL state on the render thread.
+            unsafe {
+                ffi::rlViewport(0, 0, display.buffer.0, display.buffer.1);
+                ffi::rlSetClipPlanes(f64::from(NEAR), f64::from(FAR));
+            }
             d.clear_background(sky);
-            let drawn = renderer.draw(
-                &mut d,
-                rig.eye(),
-                rig.target(),
-                screen.0 as f32 / screen.1 as f32,
-                time,
-                &settings,
-            );
+            kit.begin_frame(&view);
+            let drawn = {
+                let camera = Camera3D::perspective(
+                    Vector3::new(eye.x, eye.y, eye.z),
+                    Vector3::new(target.x, target.y, target.z),
+                    Vector3::new(0.0, 1.0, 0.0),
+                    FOV,
+                );
+                let mut mode = d.begin_mode3D(camera);
+                let mut drawn = field.draw(&mut kit, &view, &settings);
+                if settings.view == ViewMode::Third {
+                    for (part, pose) in player.pose() {
+                        kit.actor.draw(&parts[part], &pose, &mut drawn);
+                    }
+                    let [x, _, z, _] = view.pusher;
+                    mode.draw_cylinder(
+                        Vector3::new(x, surface(x, z) + 0.02, z),
+                        0.42,
+                        0.42,
+                        0.01,
+                        14,
+                        Color::new(0, 0, 0, 80),
+                    );
+                }
+                drawn
+            };
             let info = Info {
                 drawn,
-                build_ms: renderer.last_build_ms,
+                build_ms: field.build_ms,
                 bake_ms,
                 size: screen,
                 gpu: &gpu,
             };
-            hud::draw(&mut d, &settings, &frames, &info);
+            hud::draw(&mut d, &settings, &frames, &info, &touches);
             frames.cpu_ms = cpu.elapsed().as_secs_f32() * 1000.0;
         }
 
         count += 1;
-        if let Some(name) = shot.as_deref().filter(|_| count == 120) {
+        if let Some(name) = shot.as_deref().filter(|_| count == 150) {
             rl.take_screenshot(&thread, name);
             break;
         }

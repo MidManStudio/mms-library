@@ -1,0 +1,187 @@
+// ============================================================================
+// NOTICE: mid-paint-cpu-ffi FFI wrapper for Ubel Stratum
+//         (tests/mid_engine_stdlib/mid_paint_cpu_ffi.ubl)
+// Source: Mid-D-Man/mid-engine@586d37b crates/mid-paint-cpu-ffi/src/lib.rs (16 exports)
+//         + crates/mid-paint-cpu-ffi/src/mdix.rs (1 export, feature = "mdix").
+// Crate-type: ["lib", "staticlib", "cdylib"] (lib name: mid_paint_cpu_ffi).
+// Designed as a self-contained Wave 3 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// ABI version: 3 (see abi_version()).
+// FEATURE NOTE: `mid_cpu_text_load_fonts` is compiled only with `--features mdix`
+//   (pulls in DixScript 1.0.0, which requires rustc 1.85+). Without that feature,
+//   the default library exports the 16 functions from lib.rs.
+// CALLBACK NOTE: In `mid_cpu_text_load_fonts`, `bytes` is Option<MidCpuFontBytes>:
+//   unsafe extern "C" fn(user: *mut c_void, name: *const c_char, out_len: *mut usize) -> *const u8
+//   Passed as Ptr<u8> until Ubel LLVM supports exporting Ubel callbacks to C.
+// Struct pointer layouts (all #[repr(C)], pass as Ptr<u8>):
+//   PaintItem (36 B):         kind u32 (0), color u32 (4; 0xRRGGBBAA),
+//                             a f32 (8), b f32 (12), c f32 (16), d f32 (20),
+//                             extra f32 (24), text_start u32 (28), text_len u32 (32)
+//   GlyphPos (12 B):          glyph u32 (0), x f32 (4), y f32 (8)
+//   MidCpuReport (32 B):      drawn u32 (0), skipped_text u32 (4), skipped_glyphs u32 (8),
+//                             skipped_unknown u32 (12), ignored_pops u32 (16), closed_clips u32 (20),
+//                             skipped_shapes u32 (24), slot_count u32 (28)
+//   MidCpuSlot (36 B):        id u32 (0), x f32 (4), y f32 (8), w f32 (12), h f32 (16),
+//                             clip_x0 i32 (20), clip_y0 i32 (24), clip_x1 i32 (28), clip_y1 i32 (32)
+//   MidCpuTextReport (44 B):  same 8 u32 fields as MidCpuReport (0..32), then
+//                             glyphs u32 (32), left_out_glyphs u32 (36), dropped_text u32 (40)
+//   MidCpuTextStats (48 B):   hits u64 (0), misses u64 (8), clears u64 (16),
+//                             uncached u64 (24), cache_bytes u64 (32), cache_entries u64 (40)
+//   MidCpuFontsReport:        listed u32 (0), loaded u32 (4), events u32 (8),
+//                             messages_len usize (12 on 32-bit ARMv7 / 16 on 64-bit)
+// Self-test FNV-1a 64 hashes (kept in comment: bit 63 set):
+//   SELFTEST_HASH      = 0xa4f2_d86c_3ef1_0871  (64x48, sRGB, clear 0x1018_30FF)
+//   SELFTEST_TEXT_HASH = 0x8a00_c6cb_0efa_4c91  (200x80, DejaVuSans.ttf as font 0, clear 0x1018_30FF)
+// SELFTEST_TEXT_POOL (39 B): "The quick brown fox\nAV To Wa jumps 0123"
+
+extern type MidCpuText
+
+@link("mid_paint_cpu_ffi")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_cpu_abi_version() u32
+extern fn mid_cpu_render(items: Ptr<u8>, item_count: usize, glyphs: Ptr<u8>, glyph_count: usize, pixels: Ptr<u8>, pixels_len: usize, width: u32, height: u32, stride: usize, clear_rgba: u32, flags: u32, slots: Ptr<u8>, slot_cap: usize, report: Ptr<u8>) i32
+extern fn mid_cpu_text_new(cache_bytes: usize) MidCpuText
+extern fn mid_cpu_text_free(text: MidCpuText)
+extern fn mid_cpu_text_add_font(text: MidCpuText, bytes: Ptr<u8>, len: usize, out_id: Ptr<u32>) i32
+extern fn mid_cpu_text_set_fallbacks(text: MidCpuText, font: u32, ids: Ptr<u32>, count: usize) i32
+extern fn mid_cpu_text_set_general_fallbacks(text: MidCpuText, ids: Ptr<u32>, count: usize) i32
+extern fn mid_cpu_text_clear_cache(text: MidCpuText) i32
+extern fn mid_cpu_text_stats(text: MidCpuText, out: Ptr<u8>) i32
+extern fn mid_cpu_text_measure(text: MidCpuText, bytes: Ptr<u8>, len: usize, size: f32, font: u32, out_width: Ptr<f32>) i32
+extern fn mid_cpu_render_text(text: MidCpuText, items: Ptr<u8>, item_count: usize, text_pool: Ptr<u8>, text_pool_len: usize, default_font: u32, glyphs: Ptr<u8>, glyph_count: usize, pixels: Ptr<u8>, pixels_len: usize, width: u32, height: u32, stride: usize, clear_rgba: u32, flags: u32, slots: Ptr<u8>, slot_cap: usize, report: Ptr<u8>) i32
+extern fn mid_cpu_alloc(size: usize) Ptr<u8>
+extern fn mid_cpu_free(ptr: Ptr<u8>, size: usize)
+extern fn mid_cpu_selftest_items(out: Ptr<u8>, cap: usize) usize
+extern fn mid_cpu_selftest_text_items(out: Ptr<u8>, cap: usize) usize
+extern fn mid_cpu_selftest_text_pool(out: Ptr<u8>, cap: usize) usize
+extern fn mid_cpu_text_load_fonts(text: MidCpuText, source: Ptr<u8>, source_len: usize, bytes: Ptr<u8>, user: Ptr<u8>, out_report: Ptr<u8>, out_messages: Ptr<u8>, messages_cap: usize) i32
+
+@tier(low) {
+    fn abi_version_const() u32 {
+        return 3
+    }
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_bad_argument() i32 {
+        return 1
+    }
+    fn status_bad_surface() i32 {
+        return 2
+    }
+    fn status_panic() i32 {
+        return 3
+    }
+    fn status_bad_font() i32 {
+        return 4
+    }
+    fn status_bad_fonts_source() i32 {
+        return 5
+    }
+    fn status_no_fonts() i32 {
+        return 6
+    }
+    fn flag_linear() u32 {
+        return 1
+    }
+    fn flag_no_clear() u32 {
+        return 2
+    }
+    fn kind_rect() u32 {
+        return 0
+    }
+    fn kind_push_clip() u32 {
+        return 1
+    }
+    fn kind_pop_clip() u32 {
+        return 2
+    }
+    fn kind_line() u32 {
+        return 3
+    }
+    fn kind_text() u32 {
+        return 4
+    }
+    fn kind_glyphs() u32 {
+        return 5
+    }
+    fn kind_custom() u32 {
+        return 6
+    }
+    fn selftest_width() u32 {
+        return 64
+    }
+    fn selftest_height() u32 {
+        return 48
+    }
+    fn selftest_clear_rgba() u32 {
+        return 0x101830FF
+    }
+    fn selftest_text_width() u32 {
+        return 200
+    }
+    fn selftest_text_height() u32 {
+        return 80
+    }
+    fn selftest_text_clear_rgba() u32 {
+        return 0x101830FF
+    }
+
+    fn abi_version() u32 {
+        return unsafe { mid_cpu_abi_version() }
+    }
+    fn render(items: Ptr<u8>, item_count: usize, glyphs: Ptr<u8>, glyph_count: usize, pixels: Ptr<u8>, pixels_len: usize, width: u32, height: u32, stride: usize, clear_rgba: u32, flags: u32, slots: Ptr<u8>, slot_cap: usize, report: Ptr<u8>) i32 {
+        return unsafe { mid_cpu_render(items, item_count, glyphs, glyph_count, pixels, pixels_len, width, height, stride, clear_rgba, flags, slots, slot_cap, report) }
+    }
+    fn text_new(cache_bytes: usize) MidCpuText {
+        return unsafe { mid_cpu_text_new(cache_bytes) }
+    }
+    fn text_free(text: MidCpuText) void {
+        unsafe { mid_cpu_text_free(text) }
+    }
+    fn text_add_font(text: MidCpuText, bytes: Ptr<u8>, len: usize, out_id: Ptr<u32>) i32 {
+        return unsafe { mid_cpu_text_add_font(text, bytes, len, out_id) }
+    }
+    fn text_set_fallbacks(text: MidCpuText, font: u32, ids: Ptr<u32>, count: usize) i32 {
+        return unsafe { mid_cpu_text_set_fallbacks(text, font, ids, count) }
+    }
+    fn text_set_general_fallbacks(text: MidCpuText, ids: Ptr<u32>, count: usize) i32 {
+        return unsafe { mid_cpu_text_set_general_fallbacks(text, ids, count) }
+    }
+    fn text_clear_cache(text: MidCpuText) i32 {
+        return unsafe { mid_cpu_text_clear_cache(text) }
+    }
+    fn text_stats(text: MidCpuText, out: Ptr<u8>) i32 {
+        return unsafe { mid_cpu_text_stats(text, out) }
+    }
+    fn text_measure(text: MidCpuText, bytes: Ptr<u8>, len: usize, size: f32, font: u32, out_width: Ptr<f32>) i32 {
+        return unsafe { mid_cpu_text_measure(text, bytes, len, size, font, out_width) }
+    }
+    fn render_text(text: MidCpuText, items: Ptr<u8>, item_count: usize, text_pool: Ptr<u8>, text_pool_len: usize, default_font: u32, glyphs: Ptr<u8>, glyph_count: usize, pixels: Ptr<u8>, pixels_len: usize, width: u32, height: u32, stride: usize, clear_rgba: u32, flags: u32, slots: Ptr<u8>, slot_cap: usize, report: Ptr<u8>) i32 {
+        return unsafe { mid_cpu_render_text(text, items, item_count, text_pool, text_pool_len, default_font, glyphs, glyph_count, pixels, pixels_len, width, height, stride, clear_rgba, flags, slots, slot_cap, report) }
+    }
+    fn alloc(size: usize) Ptr<u8> {
+        return unsafe { mid_cpu_alloc(size) }
+    }
+    fn free(ptr: Ptr<u8>, size: usize) void {
+        unsafe { mid_cpu_free(ptr, size) }
+    }
+    fn selftest_items(out: Ptr<u8>, cap: usize) usize {
+        return unsafe { mid_cpu_selftest_items(out, cap) }
+    }
+    fn selftest_text_items(out: Ptr<u8>, cap: usize) usize {
+        return unsafe { mid_cpu_selftest_text_items(out, cap) }
+    }
+    fn selftest_text_pool(out: Ptr<u8>, cap: usize) usize {
+        return unsafe { mid_cpu_selftest_text_pool(out, cap) }
+    }
+    fn text_load_fonts(text: MidCpuText, source: Ptr<u8>, source_len: usize, bytes: Ptr<u8>, user: Ptr<u8>, out_report: Ptr<u8>, out_messages: Ptr<u8>, messages_cap: usize) i32 {
+        return unsafe { mid_cpu_text_load_fonts(text, source, source_len, bytes, user, out_report, out_messages, messages_cap) }
+    }
+}

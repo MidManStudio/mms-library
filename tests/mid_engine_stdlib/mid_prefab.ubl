@@ -1,0 +1,162 @@
+// ============================================================================
+// NOTICE: mid-prefab FFI wrapper for Ubel Stratum
+//         (tests/mid_engine_stdlib/mid_prefab.ubl)
+// Source: Mid-D-Man/mid-engine@586d37b crates/mid-prefab/src/ffi.rs (20 exports).
+// Crate-type: ["lib", "cdylib", "staticlib"] (lib name: mid_prefab).
+// Designed as a self-contained Wave 3 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// Reuses opaque `MidEcsWorld` handle from `mid_ecs.ubl` (summon both together
+// once modules land; do not redeclare conflicting definitions in the same scope).
+// Prefabs live inside the world's PrefabLibrary and are addressed by name.
+// FEATURE NOTES:
+//   - `mid_prefab_to_mdix` needs no feature flag.
+//   - `mid_prefab_load_mdix` is always exported, but returns InvalidArgument (-11)
+//     unless `mid-prefab` is built with `--features dixscript`. Do not pass
+//     untrusted text to it: DixScript follows `@IMPORTS`.
+// Text output convention (name_at, to_mdix, to_json, changes, apply_targets,
+// stale, id): pass out_buf = null (cap 0) to measure length; returns length
+// without trailing NUL, or negative MidEcsStatus on error.
+// Note: `c_char` crosses as `u8` on armv7-linux-androideabi; C strings pass as Ptr<u8>.
+
+extern type MidEcsWorld
+
+@link("mid_prefab")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_prefab_capture(world: MidEcsWorld, root: u64, name: Ptr<u8>, out_left_out: Ptr<u32>, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_capture_with(world: MidEcsWorld, root: u64, name: Ptr<u8>, flags: u32, out_left_out: Ptr<u32>, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_spawn(world: MidEcsWorld, name: Ptr<u8>, parent: u64, out_root: Ptr<u64>, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_set_recording(world: MidEcsWorld, on: bool) i32
+extern fn mid_prefab_node(world: MidEcsWorld, root: u64, id: Ptr<u8>, out_entity: Ptr<u64>) i32
+extern fn mid_prefab_remove(world: MidEcsWorld, name: Ptr<u8>) i32
+extern fn mid_prefab_count(world: MidEcsWorld) i32
+extern fn mid_prefab_name_at(world: MidEcsWorld, index: u32, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+extern fn mid_prefab_to_mdix(world: MidEcsWorld, name: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+extern fn mid_prefab_to_json(world: MidEcsWorld, name: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+extern fn mid_prefab_load_json(world: MidEcsWorld, text: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_load_mdix(world: MidEcsWorld, text: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_changes(world: MidEcsWorld, entity: u64, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+extern fn mid_prefab_revert(world: MidEcsWorld, entity: u64, scope: u32, component: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_apply_targets(world: MidEcsWorld, entity: u64, scope: u32, component: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+extern fn mid_prefab_apply(world: MidEcsWorld, entity: u64, scope: u32, component: Ptr<u8>, to: u32, at: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_unpack(world: MidEcsWorld, entity: u64, how: u32, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_save_variant(world: MidEcsWorld, entity: u64, name: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32
+extern fn mid_prefab_stale(world: MidEcsWorld, name: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+extern fn mid_prefab_id(world: MidEcsWorld, name: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32
+
+@tier(low) {
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_null_pointer() i32 {
+        return -1
+    }
+    fn status_not_alive() i32 {
+        return -2
+    }
+    fn status_internal_panic() i32 {
+        return -3
+    }
+    fn status_not_found() i32 {
+        return -4
+    }
+    fn status_buffer_too_small() i32 {
+        return -5
+    }
+    fn status_invalid_argument() i32 {
+        return -11
+    }
+    fn flag_keep_links() u32 {
+        return 1
+    }
+    fn scope_instance() u32 {
+        return 0
+    }
+    fn scope_entity() u32 {
+        return 1
+    }
+    fn scope_component() u32 {
+        return 2
+    }
+    fn apply_own() u32 {
+        return 0
+    }
+    fn apply_base() u32 {
+        return 1
+    }
+    fn apply_nested() u32 {
+        return 2
+    }
+    fn unpack_one_level() u32 {
+        return 0
+    }
+    fn unpack_completely() u32 {
+        return 1
+    }
+
+    fn capture(world: MidEcsWorld, root: u64, name: Ptr<u8>, out_left_out: Ptr<u32>, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_capture(world, root, name, out_left_out, err, err_capacity) }
+    }
+    fn capture_with(world: MidEcsWorld, root: u64, name: Ptr<u8>, flags: u32, out_left_out: Ptr<u32>, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_capture_with(world, root, name, flags, out_left_out, err, err_capacity) }
+    }
+    fn spawn(world: MidEcsWorld, name: Ptr<u8>, parent: u64, out_root: Ptr<u64>, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_spawn(world, name, parent, out_root, err, err_capacity) }
+    }
+    fn set_recording(world: MidEcsWorld, on: bool) i32 {
+        return unsafe { mid_prefab_set_recording(world, on) }
+    }
+    fn node(world: MidEcsWorld, root: u64, id: Ptr<u8>, out_entity: Ptr<u64>) i32 {
+        return unsafe { mid_prefab_node(world, root, id, out_entity) }
+    }
+    fn remove(world: MidEcsWorld, name: Ptr<u8>) i32 {
+        return unsafe { mid_prefab_remove(world, name) }
+    }
+    fn count(world: MidEcsWorld) i32 {
+        return unsafe { mid_prefab_count(world) }
+    }
+    fn name_at(world: MidEcsWorld, index: u32, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_prefab_name_at(world, index, out_buf, out_buf_capacity) }
+    }
+    fn to_mdix(world: MidEcsWorld, name: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_prefab_to_mdix(world, name, out_buf, out_buf_capacity) }
+    }
+    fn to_json(world: MidEcsWorld, name: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_prefab_to_json(world, name, out_buf, out_buf_capacity) }
+    }
+    fn load_json(world: MidEcsWorld, text: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_load_json(world, text, err, err_capacity) }
+    }
+    fn load_mdix(world: MidEcsWorld, text: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_load_mdix(world, text, err, err_capacity) }
+    }
+    fn changes(world: MidEcsWorld, entity: u64, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_prefab_changes(world, entity, out_buf, out_buf_capacity) }
+    }
+    fn revert(world: MidEcsWorld, entity: u64, scope: u32, component: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_revert(world, entity, scope, component, err, err_capacity) }
+    }
+    fn apply_targets(world: MidEcsWorld, entity: u64, scope: u32, component: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_prefab_apply_targets(world, entity, scope, component, out_buf, out_buf_capacity) }
+    }
+    fn apply(world: MidEcsWorld, entity: u64, scope: u32, component: Ptr<u8>, to: u32, at: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_apply(world, entity, scope, component, to, at, err, err_capacity) }
+    }
+    fn unpack(world: MidEcsWorld, entity: u64, how: u32, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_unpack(world, entity, how, err, err_capacity) }
+    }
+    fn save_variant(world: MidEcsWorld, entity: u64, name: Ptr<u8>, err: Ptr<u8>, err_capacity: usize) i32 {
+        return unsafe { mid_prefab_save_variant(world, entity, name, err, err_capacity) }
+    }
+    fn stale(world: MidEcsWorld, name: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_prefab_stale(world, name, out_buf, out_buf_capacity) }
+    }
+    fn id(world: MidEcsWorld, name: Ptr<u8>, out_buf: Ptr<u8>, out_buf_capacity: usize) i32 {
+        return unsafe { mid_prefab_id(world, name, out_buf, out_buf_capacity) }
+    }
+}

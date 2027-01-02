@@ -1,0 +1,64 @@
+// ============================================================================
+// NOTICE: mid-remote FFI wrapper for Ubel Stratum
+//         (tests/mid_engine_stdlib/mid_remote.ubl)
+// Source: Mid-D-Man/mid-engine@0c0350a crates/mid-remote/src/ffi.rs (5 exports).
+// Crate-type: ["lib", "cdylib", "staticlib"] (lib name: mid_remote).
+// Designed as a self-contained Wave 4 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// Reuses opaque `MidEcsWorld` handle from `mid_ecs.ubl`. `libmid_remote` also
+// carries `mid_ecs`'s C functions so a host links one Rust static library.
+// Call flow: `session_handle(session, world, json_rpc_cstr)` (or `session_poll`)
+//   runs once and stores the reply internally, returning its byte length (0 if none,
+//   negative MidEcsStatus on error). Read it safely with `session_reply` into a
+//   buffer of at least `len + 1` bytes (BufferTooSmall leaves the reply intact).
+
+extern type MidRemoteSession
+extern type MidEcsWorld
+
+@link("mid_remote")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_remote_session_new() MidRemoteSession
+extern fn mid_remote_session_free(session: MidRemoteSession)
+extern fn mid_remote_session_handle(session: MidRemoteSession, world: MidEcsWorld, request: Ptr<u8>) i32
+extern fn mid_remote_session_poll(session: MidRemoteSession, world: MidEcsWorld) i32
+extern fn mid_remote_session_reply(session: MidRemoteSession, out: Ptr<u8>, capacity: usize) i32
+
+@tier(low) {
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_null_pointer() i32 {
+        return -1
+    }
+    fn status_internal_panic() i32 {
+        return -3
+    }
+    fn status_buffer_too_small() i32 {
+        return -5
+    }
+    fn status_invalid_argument() i32 {
+        return -11
+    }
+
+    fn session_new() MidRemoteSession {
+        return unsafe { mid_remote_session_new() }
+    }
+    fn session_free(session: MidRemoteSession) void {
+        unsafe { mid_remote_session_free(session) }
+    }
+    fn session_handle(session: MidRemoteSession, world: MidEcsWorld, request: Ptr<u8>) i32 {
+        return unsafe { mid_remote_session_handle(session, world, request) }
+    }
+    fn session_poll(session: MidRemoteSession, world: MidEcsWorld) i32 {
+        return unsafe { mid_remote_session_poll(session, world) }
+    }
+    fn session_reply(session: MidRemoteSession, out: Ptr<u8>, capacity: usize) i32 {
+        return unsafe { mid_remote_session_reply(session, out, capacity) }
+    }
+}

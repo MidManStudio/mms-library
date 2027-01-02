@@ -1,0 +1,118 @@
+// ============================================================================
+// NOTICE: mid-net-transport-quinn-ffi FFI wrapper for Ubel Stratum
+//         (tests/mid_engine_stdlib/mid_net_quic.ubl)
+// Source: Mid-D-Man/mid-engine@0c0350a crates/mid-net/transport-quinn-ffi/src/lib.rs
+//         (12 QUIC exports; also re-exports mid-net's 29 driver_ffi exports).
+// Crate-type: ["lib", "cdylib", "staticlib"] (lib name: mid_net_quic).
+// Designed as a self-contained Wave 4 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// FEATURES: default = ["aws-lc-rs"]. For Android armv7 cross-compile, consider
+//   `--no-default-features --features ring` if aws-lc-sys fails to build.
+// LINKING NOTE: `libmid_net_quic.a` bundles `mid_net::driver_ffi::*` so a native
+//   host links ONE Rust static library. Do not link `libmid_net.a` alongside it.
+// SECURITY NOTE: Client currently disables TLS server cert verification (LAN only).
+//   Server generates a fresh self-signed cert for `localhost` on each open.
+// Out-handle params (`*mut *mut MidNetQuicServer` / `MidNetQuicConn`) cross as Ptr<u8>.
+
+extern type MidNetQuicServer
+extern type MidNetQuicConn
+
+@link("mid_net_quic")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_net_quic_server_open(bind_host: Ptr<u8>, port: u16, out: Ptr<u8>) i32
+extern fn mid_net_quic_server_port(server: MidNetQuicServer) u16
+extern fn mid_net_quic_server_accept(server: MidNetQuicServer, out: Ptr<u8>) i32
+extern fn mid_net_quic_server_close(server: MidNetQuicServer)
+extern fn mid_net_quic_connect(host: Ptr<u8>, port: u16, out: Ptr<u8>) i32
+extern fn mid_net_quic_conn_state(conn: MidNetQuicConn) i32
+extern fn mid_net_quic_conn_error(conn: MidNetQuicConn, buf: Ptr<u8>, cap: usize) i32
+extern fn mid_net_quic_send_datagram(conn: MidNetQuicConn, data: Ptr<u8>, len: usize) i32
+extern fn mid_net_quic_recv_datagram(conn: MidNetQuicConn, buf: Ptr<u8>, cap: usize) i32
+extern fn mid_net_quic_send_reliable(conn: MidNetQuicConn, stream_id: u32, data: Ptr<u8>, len: usize) i32
+extern fn mid_net_quic_recv_reliable(conn: MidNetQuicConn, stream_id: Ptr<u32>, buf: Ptr<u8>, cap: usize) i32
+extern fn mid_net_quic_conn_close(conn: MidNetQuicConn, linger_ms: u32)
+
+@tier(low) {
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_null_pointer() i32 {
+        return -1
+    }
+    fn status_buffer_too_small() i32 {
+        return -2
+    }
+    fn status_internal_panic() i32 {
+        return -6
+    }
+    fn status_invalid_address() i32 {
+        return -10
+    }
+    fn status_bind_failed() i32 {
+        return -11
+    }
+    fn status_not_connected() i32 {
+        return -12
+    }
+    fn status_closed() i32 {
+        return -13
+    }
+    fn status_send_failed() i32 {
+        return -14
+    }
+    fn status_cert_error() i32 {
+        return -15
+    }
+    fn conn_connecting() i32 {
+        return 0
+    }
+    fn conn_connected() i32 {
+        return 1
+    }
+    fn conn_closed() i32 {
+        return 2
+    }
+
+    fn server_open(bind_host: Ptr<u8>, port: u16, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_quic_server_open(bind_host, port, out) }
+    }
+    fn server_port(server: MidNetQuicServer) u16 {
+        return unsafe { mid_net_quic_server_port(server) }
+    }
+    fn server_accept(server: MidNetQuicServer, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_quic_server_accept(server, out) }
+    }
+    fn server_close(server: MidNetQuicServer) void {
+        unsafe { mid_net_quic_server_close(server) }
+    }
+    fn connect(host: Ptr<u8>, port: u16, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_quic_connect(host, port, out) }
+    }
+    fn conn_state(conn: MidNetQuicConn) i32 {
+        return unsafe { mid_net_quic_conn_state(conn) }
+    }
+    fn conn_error(conn: MidNetQuicConn, buf: Ptr<u8>, cap: usize) i32 {
+        return unsafe { mid_net_quic_conn_error(conn, buf, cap) }
+    }
+    fn send_datagram(conn: MidNetQuicConn, data: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_net_quic_send_datagram(conn, data, len) }
+    }
+    fn recv_datagram(conn: MidNetQuicConn, buf: Ptr<u8>, cap: usize) i32 {
+        return unsafe { mid_net_quic_recv_datagram(conn, buf, cap) }
+    }
+    fn send_reliable(conn: MidNetQuicConn, stream_id: u32, data: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_net_quic_send_reliable(conn, stream_id, data, len) }
+    }
+    fn recv_reliable(conn: MidNetQuicConn, stream_id: Ptr<u32>, buf: Ptr<u8>, cap: usize) i32 {
+        return unsafe { mid_net_quic_recv_reliable(conn, stream_id, buf, cap) }
+    }
+    fn conn_close(conn: MidNetQuicConn, linger_ms: u32) void {
+        unsafe { mid_net_quic_conn_close(conn, linger_ms) }
+    }
+}

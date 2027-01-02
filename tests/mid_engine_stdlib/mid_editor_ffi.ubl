@@ -1,0 +1,122 @@
+// ============================================================================
+// NOTICE: mid-editor-ffi FFI wrapper for Ubel Stratum
+//         (tests/mid_engine_stdlib/mid_editor_ffi.ubl)
+// Source: Mid-D-Man/mid-engine@0c0350a crates/mid-editor-ffi/src/lib.rs (16 exports).
+// Crate-type: ["lib", "staticlib"] (lib name: mid_editor_ffi; no cdylib).
+// Designed as a self-contained Wave 4 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// FEATURES:
+//   - `force-scalar`: forces mid-math scalar backend (used on 32-bit ARM).
+//   - `paint-cpu`: bundles `mid_cpu_*` symbols from `mid-paint-cpu-ffi`.
+//   - `paint-cpu-mdix`: enables `paint-cpu` + `.mdix` font/prefab reading
+//     (pulls in DixScript 1.0.0, requires rustc 1.85+).
+// CALLBACK NOTE: In `mid_editor_new`, `measure` is Option<MidTextMeasureFn>:
+//   unsafe extern "C" fn(user: *mut c_void, text: *const c_char, len: usize, size: f32) -> f32
+//   Passed as Ptr<u8> until Ubel LLVM supports exporting Ubel callbacks to C.
+// Struct pointer layouts (all #[repr(C)], pass as Ptr<u8>):
+//   MidRequest: kind i32 (0), file *c_char, file_len usize, text *c_char, text_len usize
+//               (20 B on 32-bit ARMv7 / 40 B on 64-bit with 4 B pad after kind).
+//   PaintItem (36 B): see mid_paint_cpu_ffi.ubl.
+
+extern type MidEditor
+
+@link("mid_editor_ffi")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_editor_new(width: f32, height: f32, measure: Ptr<u8>, user: Ptr<u8>) MidEditor
+extern fn mid_editor_free(editor: MidEditor)
+extern fn mid_editor_resize(editor: MidEditor, width: f32, height: f32)
+extern fn mid_editor_set_insets(editor: MidEditor, left: f32, top: f32, right: f32, bottom: f32)
+extern fn mid_editor_pointer(editor: MidEditor, phase: i32, id: i32, x: f32, y: f32)
+extern fn mid_editor_cancel_pointers(editor: MidEditor)
+extern fn mid_editor_frame(editor: MidEditor, dt: f32)
+extern fn mid_editor_paint_items(editor: MidEditor, count: Ptr<usize>) Ptr<u8>
+extern fn mid_editor_paint_text(editor: MidEditor, len: Ptr<usize>) Ptr<u8>
+extern fn mid_editor_set_version(editor: MidEditor, utf8: Ptr<u8>, len: usize)
+extern fn mid_editor_log(editor: MidEditor, utf8: Ptr<u8>, len: usize)
+extern fn mid_editor_next_request(editor: MidEditor, out: Ptr<u8>) i32
+extern fn mid_editor_load_prefab(editor: MidEditor, file: Ptr<u8>, file_len: usize, text: Ptr<u8>, text_len: usize) i32
+extern fn mid_editor_load_scene(editor: MidEditor, text: Ptr<u8>, text_len: usize) i32
+extern fn mid_editor_panic_count(editor: MidEditor) u32
+extern fn mid_editor_version() Ptr<u8>
+
+@tier(low) {
+    fn request_write() i32 {
+        return 1
+    }
+    fn request_remove() i32 {
+        return 2
+    }
+    fn request_copy() i32 {
+        return 3
+    }
+    fn request_save() i32 {
+        return 4
+    }
+    fn phase_down() i32 {
+        return 0
+    }
+    fn phase_move() i32 {
+        return 1
+    }
+    fn phase_up() i32 {
+        return 2
+    }
+    fn phase_cancel() i32 {
+        return 3
+    }
+
+    fn new(width: f32, height: f32, measure: Ptr<u8>, user: Ptr<u8>) MidEditor {
+        return unsafe { mid_editor_new(width, height, measure, user) }
+    }
+    fn free(editor: MidEditor) void {
+        unsafe { mid_editor_free(editor) }
+    }
+    fn resize(editor: MidEditor, width: f32, height: f32) void {
+        unsafe { mid_editor_resize(editor, width, height) }
+    }
+    fn set_insets(editor: MidEditor, left: f32, top: f32, right: f32, bottom: f32) void {
+        unsafe { mid_editor_set_insets(editor, left, top, right, bottom) }
+    }
+    fn pointer(editor: MidEditor, phase: i32, id: i32, x: f32, y: f32) void {
+        unsafe { mid_editor_pointer(editor, phase, id, x, y) }
+    }
+    fn cancel_pointers(editor: MidEditor) void {
+        unsafe { mid_editor_cancel_pointers(editor) }
+    }
+    fn frame(editor: MidEditor, dt: f32) void {
+        unsafe { mid_editor_frame(editor, dt) }
+    }
+    fn paint_items(editor: MidEditor, count: Ptr<usize>) Ptr<u8> {
+        return unsafe { mid_editor_paint_items(editor, count) }
+    }
+    fn paint_text(editor: MidEditor, len: Ptr<usize>) Ptr<u8> {
+        return unsafe { mid_editor_paint_text(editor, len) }
+    }
+    fn set_version(editor: MidEditor, utf8: Ptr<u8>, len: usize) void {
+        unsafe { mid_editor_set_version(editor, utf8, len) }
+    }
+    fn log(editor: MidEditor, utf8: Ptr<u8>, len: usize) void {
+        unsafe { mid_editor_log(editor, utf8, len) }
+    }
+    fn next_request(editor: MidEditor, out: Ptr<u8>) i32 {
+        return unsafe { mid_editor_next_request(editor, out) }
+    }
+    fn load_prefab(editor: MidEditor, file: Ptr<u8>, file_len: usize, text: Ptr<u8>, text_len: usize) i32 {
+        return unsafe { mid_editor_load_prefab(editor, file, file_len, text, text_len) }
+    }
+    fn load_scene(editor: MidEditor, text: Ptr<u8>, text_len: usize) i32 {
+        return unsafe { mid_editor_load_scene(editor, text, text_len) }
+    }
+    fn panic_count(editor: MidEditor) u32 {
+        return unsafe { mid_editor_panic_count(editor) }
+    }
+    fn version() Ptr<u8> {
+        return unsafe { mid_editor_version() }
+    }
+}

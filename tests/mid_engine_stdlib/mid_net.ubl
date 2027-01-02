@@ -1,0 +1,392 @@
+// ============================================================================
+// NOTICE: mid-net FFI wrapper for Ubel Stratum (tests/mid_engine_stdlib/mid_net.ubl)
+// Source: Mid-D-Man/mid-engine@0c0350a crates/mid-net/src/ffi.rs (12 exports)
+//         + crates/mid-net/src/driver_ffi.rs (29 exports) = 41 exports.
+// Crate-type: ["lib", "cdylib", "staticlib"] (lib name: mid_net).
+// Designed as a self-contained Wave 4 package candidate for `summons`.
+// D31: every extern fn call and Ptr<T> stays inside @tier(low).
+// ============================================================================
+// LINKING NOTE: `mid_net_quic` (transport-quinn-ffi) re-exports all 29
+//   driver_ffi symbols (`mid_net_schema_*`, `mid_net_driver_*`, `mid_net_server_*`,
+//   `mid_net_fnv1a64`). Do NOT link both `libmid_net.a` and `libmid_net_quic.a`
+//   into the same binary; use `mid_net_quic` alone if you need QUIC + driver.
+// Struct pointer layouts (all #[repr(C)], pass as Ptr<u8>):
+//   PlayerState (28 B):        x, y, z, rot_x, rot_y, rot_z, rot_w as f32 (wire size 28 B)
+//   MidNetTransportVtable:     user *void, send_datagram, recv_datagram,
+//                              send_reliable, recv_reliable, is_connected
+//                              (24 B on 32-bit ARMv7 / 48 B on 64-bit)
+//   MidNetDriverConfig (96 B): 7 x u64 (0..56): schema_hash, ping_interval_ms,
+//                              no_signal_ms, timeout_ms, connect_timeout_ms,
+//                              hello_retry_ms, datagram_ttl_ms;
+//                              8 x u32 (56..88): mtu, datagram_budget, reliable_budget,
+//                              max_queued_datagrams, max_stream_pending, max_frame,
+//                              max_inbox, max_receive_per_poll;
+//                              2 x u16 (88..92): tick_rate_hz, reserved (+4 B tail pad)
+//   MidNetEvent (24 B):        conn u32 (0), kind i32 (4), a u64 (8), b u64 (16)
+//   MidNetDriverInfo (56 B):   rtt_ms f64 (0), server_time_ms i64 (8), silent_ms u64 (16),
+//                              session_id u32 (24), state i32 (28), end_kind i32 (32),
+//                              end_peer_reason i32 (36), tick_rate_hz u16 (40),
+//                              reserved u16 (42), messages_waiting u32 (44),
+//                              queued_datagrams u32 (48) (+4 B tail pad)
+//   MidNetDriverStats (112 B): 14 x u64 counters (see driver_ffi.rs)
+// Out-handle params (`*mut *mut MidNetDriver` / `MidNetServer`) cross as Ptr<u8>.
+// DisconnectReason wire codes: 0=Normal, 1=VersionMismatch, 2=SchemaMismatch,
+//   3=Full, 4=Timeout, 5=ConnectTimeout, 6=Kicked, 7=ProtocolError.
+
+extern type MidNetPlayerEvent
+extern type MidNetSchema
+extern type MidNetDriver
+extern type MidNetServer
+
+@link("mid_net")
+@link("gcc_s")
+@link("util")
+@link("rt")
+@link("pthread")
+@link("dl")
+
+extern fn mid_net_player_state_wire_size() usize
+extern fn mid_net_player_state_encode(state: Ptr<u8>, out_buf: Ptr<u8>, out_buf_len: usize) i32
+extern fn mid_net_player_state_decode(buf: Ptr<u8>, buf_len: usize, out_state: Ptr<u8>) i32
+extern fn mid_net_player_event_new(player_id: u32, event: Ptr<u8>, payload: Ptr<u8>) MidNetPlayerEvent
+extern fn mid_net_player_event_free(event: MidNetPlayerEvent)
+extern fn mid_net_player_event_get_player_id(event: MidNetPlayerEvent) u32
+extern fn mid_net_player_event_get_event_ptr(event: MidNetPlayerEvent) Ptr<u8>
+extern fn mid_net_player_event_get_event_len(event: MidNetPlayerEvent) usize
+extern fn mid_net_player_event_get_payload_ptr(event: MidNetPlayerEvent) Ptr<u8>
+extern fn mid_net_player_event_get_payload_len(event: MidNetPlayerEvent) usize
+extern fn mid_net_player_event_encode(event: MidNetPlayerEvent, out_buf: Ptr<u8>, out_buf_len: usize) i32
+extern fn mid_net_player_event_decode(buf: Ptr<u8>, buf_len: usize) MidNetPlayerEvent
+extern fn mid_net_schema_new(id_bits: u32, channel_bits: u32) MidNetSchema
+extern fn mid_net_schema_channel(schema: MidNetSchema, id: u8, kind: i32) i32
+extern fn mid_net_schema_message(schema: MidNetSchema, id: u16) i32
+extern fn mid_net_schema_seal(schema: MidNetSchema, control_reliable: u8, control_datagram: u8) i32
+extern fn mid_net_schema_free(schema: MidNetSchema)
+extern fn mid_net_fnv1a64(data: Ptr<u8>, len: usize) u64
+extern fn mid_net_driver_config_default(out: Ptr<u8>) i32
+extern fn mid_net_driver_client(schema: MidNetSchema, cfg: Ptr<u8>, transport: Ptr<u8>, name: Ptr<u8>, nonce: u32, now_ms: u64, out: Ptr<u8>) i32
+extern fn mid_net_driver_server_end(schema: MidNetSchema, cfg: Ptr<u8>, transport: Ptr<u8>, session_id: u32, now_ms: u64, out: Ptr<u8>) i32
+extern fn mid_net_driver_free(driver: MidNetDriver)
+extern fn mid_net_driver_poll(driver: MidNetDriver, now_ms: u64) i32
+extern fn mid_net_driver_close(driver: MidNetDriver, reason: u8) i32
+extern fn mid_net_driver_send(driver: MidNetDriver, channel: u8, priority: u8, id: u16, data: Ptr<u8>, len: usize) i32
+extern fn mid_net_driver_next_message(driver: MidNetDriver, channel: Ptr<u8>, id: Ptr<u16>, buf: Ptr<u8>, cap: usize, len: Ptr<usize>) i32
+extern fn mid_net_driver_next_event(driver: MidNetDriver, out: Ptr<u8>) i32
+extern fn mid_net_driver_info(driver: MidNetDriver, now_ms: u64, out: Ptr<u8>) i32
+extern fn mid_net_driver_stats(driver: MidNetDriver, out: Ptr<u8>) i32
+extern fn mid_net_server_new(schema: MidNetSchema, cfg: Ptr<u8>, max_connections: u32, out: Ptr<u8>) i32
+extern fn mid_net_server_free(server: MidNetServer)
+extern fn mid_net_server_accept(server: MidNetServer, transport: Ptr<u8>, now_ms: u64, conn: Ptr<u32>) i32
+extern fn mid_net_server_poll(server: MidNetServer, now_ms: u64) i32
+extern fn mid_net_server_send(server: MidNetServer, conn: u32, channel: u8, priority: u8, id: u16, data: Ptr<u8>, len: usize) i32
+extern fn mid_net_server_broadcast(server: MidNetServer, except_conn: u32, channel: u8, priority: u8, id: u16, data: Ptr<u8>, len: usize, sent: Ptr<u32>) i32
+extern fn mid_net_server_kick(server: MidNetServer, conn: u32, reason: u8) i32
+extern fn mid_net_server_next_message(server: MidNetServer, conn: Ptr<u32>, channel: Ptr<u8>, id: Ptr<u16>, buf: Ptr<u8>, cap: usize, len: Ptr<usize>) i32
+extern fn mid_net_server_next_event(server: MidNetServer, out: Ptr<u8>) i32
+extern fn mid_net_server_connection_count(server: MidNetServer) i32
+extern fn mid_net_server_connection_info(server: MidNetServer, conn: u32, now_ms: u64, out: Ptr<u8>) i32
+extern fn mid_net_server_connection_stats(server: MidNetServer, conn: u32, out: Ptr<u8>) i32
+
+@tier(low) {
+    fn status_ok() i32 {
+        return 0
+    }
+    fn status_none() i32 {
+        return 1
+    }
+    fn status_null_pointer() i32 {
+        return -1
+    }
+    fn status_buffer_too_small() i32 {
+        return -2
+    }
+    fn wire_unexpected_end() i32 {
+        return -3
+    }
+    fn wire_invalid_utf8() i32 {
+        return -4
+    }
+    fn wire_trailing_bytes() i32 {
+        return -5
+    }
+    fn status_internal_panic() i32 {
+        return -6
+    }
+    fn driver_bad_argument() i32 {
+        return -7
+    }
+    fn driver_bad_config() i32 {
+        return -20
+    }
+    fn driver_bad_schema() i32 {
+        return -21
+    }
+    fn driver_bad_transport() i32 {
+        return -22
+    }
+    fn driver_not_connected() i32 {
+        return -30
+    }
+    fn driver_ended() i32 {
+        return -31
+    }
+    fn driver_bad_channel() i32 {
+        return -32
+    }
+    fn driver_unregistered() i32 {
+        return -33
+    }
+    fn driver_reserved() i32 {
+        return -34
+    }
+    fn driver_queue_full() i32 {
+        return -35
+    }
+    fn driver_too_large() i32 {
+        return -36
+    }
+    fn driver_encode() i32 {
+        return -37
+    }
+    fn driver_no_such_connection() i32 {
+        return -38
+    }
+    fn driver_server_full() i32 {
+        return -39
+    }
+    fn driver_duplicate() i32 {
+        return -40
+    }
+    fn driver_schema_sealed() i32 {
+        return -41
+    }
+    fn driver_schema_not_sealed() i32 {
+        return -42
+    }
+    fn channel_unreliable_sequenced() i32 {
+        return 0
+    }
+    fn channel_unreliable_unordered() i32 {
+        return 1
+    }
+    fn channel_reliable_ordered() i32 {
+        return 2
+    }
+    fn event_connected() i32 {
+        return 1
+    }
+    fn event_no_signal() i32 {
+        return 2
+    }
+    fn event_recovered() i32 {
+        return 3
+    }
+    fn event_ended() i32 {
+        return 4
+    }
+    fn event_fault() i32 {
+        return 5
+    }
+    fn event_dropped() i32 {
+        return 6
+    }
+    fn event_send_rejected() i32 {
+        return 7
+    }
+    fn end_local_close() u64 {
+        return 1
+    }
+    fn end_peer_closed() u64 {
+        return 2
+    }
+    fn end_timeout() u64 {
+        return 3
+    }
+    fn end_connect_timeout() u64 {
+        return 4
+    }
+    fn end_rejected() u64 {
+        return 5
+    }
+    fn end_protocol_error() u64 {
+        return 6
+    }
+    fn fault_transport() u64 {
+        return 1
+    }
+    fn fault_transport_closed() u64 {
+        return 2
+    }
+    fn fault_unknown_stream() u64 {
+        return 3
+    }
+    fn fault_stream_overflow() u64 {
+        return 4
+    }
+    fn fault_malformed_stream() u64 {
+        return 5
+    }
+    fn fault_send_queue_full() u64 {
+        return 6
+    }
+    fn state_connecting() i32 {
+        return 0
+    }
+    fn state_connected() i32 {
+        return 1
+    }
+    fn state_no_signal() i32 {
+        return 2
+    }
+    fn state_ended() i32 {
+        return 3
+    }
+    fn disconnect_normal() u8 {
+        return 0
+    }
+    fn disconnect_version_mismatch() u8 {
+        return 1
+    }
+    fn disconnect_schema_mismatch() u8 {
+        return 2
+    }
+    fn disconnect_full() u8 {
+        return 3
+    }
+    fn disconnect_timeout() u8 {
+        return 4
+    }
+    fn disconnect_connect_timeout() u8 {
+        return 5
+    }
+    fn disconnect_kicked() u8 {
+        return 6
+    }
+    fn disconnect_protocol_error() u8 {
+        return 7
+    }
+
+    fn player_state_wire_size() usize {
+        return unsafe { mid_net_player_state_wire_size() }
+    }
+    fn player_state_encode(state: Ptr<u8>, out_buf: Ptr<u8>, out_buf_len: usize) i32 {
+        return unsafe { mid_net_player_state_encode(state, out_buf, out_buf_len) }
+    }
+    fn player_state_decode(buf: Ptr<u8>, buf_len: usize, out_state: Ptr<u8>) i32 {
+        return unsafe { mid_net_player_state_decode(buf, buf_len, out_state) }
+    }
+    fn player_event_new(player_id: u32, event: Ptr<u8>, payload: Ptr<u8>) MidNetPlayerEvent {
+        return unsafe { mid_net_player_event_new(player_id, event, payload) }
+    }
+    fn player_event_free(event: MidNetPlayerEvent) void {
+        unsafe { mid_net_player_event_free(event) }
+    }
+    fn player_event_get_player_id(event: MidNetPlayerEvent) u32 {
+        return unsafe { mid_net_player_event_get_player_id(event) }
+    }
+    fn player_event_get_event_ptr(event: MidNetPlayerEvent) Ptr<u8> {
+        return unsafe { mid_net_player_event_get_event_ptr(event) }
+    }
+    fn player_event_get_event_len(event: MidNetPlayerEvent) usize {
+        return unsafe { mid_net_player_event_get_event_len(event) }
+    }
+    fn player_event_get_payload_ptr(event: MidNetPlayerEvent) Ptr<u8> {
+        return unsafe { mid_net_player_event_get_payload_ptr(event) }
+    }
+    fn player_event_get_payload_len(event: MidNetPlayerEvent) usize {
+        return unsafe { mid_net_player_event_get_payload_len(event) }
+    }
+    fn player_event_encode(event: MidNetPlayerEvent, out_buf: Ptr<u8>, out_buf_len: usize) i32 {
+        return unsafe { mid_net_player_event_encode(event, out_buf, out_buf_len) }
+    }
+    fn player_event_decode(buf: Ptr<u8>, buf_len: usize) MidNetPlayerEvent {
+        return unsafe { mid_net_player_event_decode(buf, buf_len) }
+    }
+    fn schema_new(id_bits: u32, channel_bits: u32) MidNetSchema {
+        return unsafe { mid_net_schema_new(id_bits, channel_bits) }
+    }
+    fn schema_channel(schema: MidNetSchema, id: u8, kind: i32) i32 {
+        return unsafe { mid_net_schema_channel(schema, id, kind) }
+    }
+    fn schema_message(schema: MidNetSchema, id: u16) i32 {
+        return unsafe { mid_net_schema_message(schema, id) }
+    }
+    fn schema_seal(schema: MidNetSchema, control_reliable: u8, control_datagram: u8) i32 {
+        return unsafe { mid_net_schema_seal(schema, control_reliable, control_datagram) }
+    }
+    fn schema_free(schema: MidNetSchema) void {
+        unsafe { mid_net_schema_free(schema) }
+    }
+    fn fnv1a64(data: Ptr<u8>, len: usize) u64 {
+        return unsafe { mid_net_fnv1a64(data, len) }
+    }
+    fn driver_config_default(out: Ptr<u8>) i32 {
+        return unsafe { mid_net_driver_config_default(out) }
+    }
+    fn driver_client(schema: MidNetSchema, cfg: Ptr<u8>, transport: Ptr<u8>, name: Ptr<u8>, nonce: u32, now_ms: u64, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_driver_client(schema, cfg, transport, name, nonce, now_ms, out) }
+    }
+    fn driver_server_end(schema: MidNetSchema, cfg: Ptr<u8>, transport: Ptr<u8>, session_id: u32, now_ms: u64, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_driver_server_end(schema, cfg, transport, session_id, now_ms, out) }
+    }
+    fn driver_free(driver: MidNetDriver) void {
+        unsafe { mid_net_driver_free(driver) }
+    }
+    fn driver_poll(driver: MidNetDriver, now_ms: u64) i32 {
+        return unsafe { mid_net_driver_poll(driver, now_ms) }
+    }
+    fn driver_close(driver: MidNetDriver, reason: u8) i32 {
+        return unsafe { mid_net_driver_close(driver, reason) }
+    }
+    fn driver_send(driver: MidNetDriver, channel: u8, priority: u8, id: u16, data: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_net_driver_send(driver, channel, priority, id, data, len) }
+    }
+    fn driver_next_message(driver: MidNetDriver, channel: Ptr<u8>, id: Ptr<u16>, buf: Ptr<u8>, cap: usize, len: Ptr<usize>) i32 {
+        return unsafe { mid_net_driver_next_message(driver, channel, id, buf, cap, len) }
+    }
+    fn driver_next_event(driver: MidNetDriver, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_driver_next_event(driver, out) }
+    }
+    fn driver_info(driver: MidNetDriver, now_ms: u64, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_driver_info(driver, now_ms, out) }
+    }
+    fn driver_stats(driver: MidNetDriver, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_driver_stats(driver, out) }
+    }
+    fn server_new(schema: MidNetSchema, cfg: Ptr<u8>, max_connections: u32, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_server_new(schema, cfg, max_connections, out) }
+    }
+    fn server_free(server: MidNetServer) void {
+        unsafe { mid_net_server_free(server) }
+    }
+    fn server_accept(server: MidNetServer, transport: Ptr<u8>, now_ms: u64, conn: Ptr<u32>) i32 {
+        return unsafe { mid_net_server_accept(server, transport, now_ms, conn) }
+    }
+    fn server_poll(server: MidNetServer, now_ms: u64) i32 {
+        return unsafe { mid_net_server_poll(server, now_ms) }
+    }
+    fn server_send(server: MidNetServer, conn: u32, channel: u8, priority: u8, id: u16, data: Ptr<u8>, len: usize) i32 {
+        return unsafe { mid_net_server_send(server, conn, channel, priority, id, data, len) }
+    }
+    fn server_broadcast(server: MidNetServer, except_conn: u32, channel: u8, priority: u8, id: u16, data: Ptr<u8>, len: usize, sent: Ptr<u32>) i32 {
+        return unsafe { mid_net_server_broadcast(server, except_conn, channel, priority, id, data, len, sent) }
+    }
+    fn server_kick(server: MidNetServer, conn: u32, reason: u8) i32 {
+        return unsafe { mid_net_server_kick(server, conn, reason) }
+    }
+    fn server_next_message(server: MidNetServer, conn: Ptr<u32>, channel: Ptr<u8>, id: Ptr<u16>, buf: Ptr<u8>, cap: usize, len: Ptr<usize>) i32 {
+        return unsafe { mid_net_server_next_message(server, conn, channel, id, buf, cap, len) }
+    }
+    fn server_next_event(server: MidNetServer, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_server_next_event(server, out) }
+    }
+    fn server_connection_count(server: MidNetServer) i32 {
+        return unsafe { mid_net_server_connection_count(server) }
+    }
+    fn server_connection_info(server: MidNetServer, conn: u32, now_ms: u64, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_server_connection_info(server, conn, now_ms, out) }
+    }
+    fn server_connection_stats(server: MidNetServer, conn: u32, out: Ptr<u8>) i32 {
+        return unsafe { mid_net_server_connection_stats(server, conn, out) }
+    }
+}

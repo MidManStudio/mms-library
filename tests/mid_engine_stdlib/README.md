@@ -1,8 +1,7 @@
 <!--
 NOTICE: Experimental mid-engine standard library wrappers for Ubel Stratum.
-Waves 1–3 cover foundation, geometry, collision, string utilities, scalar/pointer
-math, CPU software rasterizer + text rendering, and ECS prefabs verified 1:1
-against Mid-D-Man/mid-engine@586d37b.
+Waves 1–4 cover 100% of non-deferred C FFI exports across Mid-D-Man/mid-engine@0c0350a
+plus jiggle_core (unity-chem-sim): 513 callable C exports across 15 .ubl modules.
 -->
 
 # Experimental Mid Engine Standard Library for Ubel Stratum
@@ -33,16 +32,25 @@ user generics, and by-value `#[repr(C)]` structs so files match current `ubel_ll
 | `mid_common_str.ubl` | `mid-common` | 33 | 6 | `CFixedStr32/64/256` ops, `flip_side_name`, `split_name_number`, `uniquename`, edit/fuzzy match, `MidStringSearch`; needs `staticlib`/`cdylib` re-export |
 | `mid_math_core.ubl` | `mid-math` | 159 | 1213 | `noise` (35), `wide_batch` SIMD (33), `storage` f16/bf16/f8/bitmask (53), `rng` ptr-state (15), `helpers` angles (10), `curves` ptr/scalar (8), `color` LogLuv (3), `camera` ptr/scalar (2) |
 
-## Wave 3 — Current (37 callable C exports, verified against `mid-engine@586d37b`)
+## Wave 3 — Landed (37 callable C exports)
 
 | File | Source Crate | Exports | Notes |
 |---|---|---:|---|
 | `mid_paint_cpu_ffi.ubl` | `mid-paint-cpu-ffi` | 17 | ABI v3: `lib.rs` (16) + `mdix.rs` (1, `mid_cpu_text_load_fonts`, requires `--features mdix` / rustc 1.85+) |
-| `mid_prefab.ubl` | `mid-prefab` | 20 | Expanded upstream from 10 → 20: capture/spawn/node/remove/list, mdix/json load & dump, changes/revert/apply_targets/apply/unpack/save_variant/stale/id (`load_mdix` needs `--features dixscript` at runtime) |
+| `mid_prefab.ubl` | `mid-prefab` | 20 | Capture/spawn/node/remove/list, mdix/json load & dump, changes/revert/apply_targets/apply/unpack/save_variant/stale/id (`load_mdix` needs `--features dixscript` at runtime) |
 
-## Remaining FFI Waves
+## Wave 4 — Current (74 callable C exports, verified against `mid-engine@0c0350a`)
 
-- **Wave 4**: `mid-net` (**41** exports: `driver_ffi.rs` 29, `ffi.rs` 12), `mid-net/transport-quinn-ffi` (**12**), `mid-remote` (**5**), `mid-editor-ffi` (**16**) — **74** exports total
-- **Blocked on `ubel_llvm` `#[repr(C)]` struct-by-value lowering**: 1263 deferred Wave 2 exports (mostly `mid-math` vector/matrix/SIMD/fixed-point modules and `mid-geom/src/ffi.rs` shape helpers)
-- **Excluded internal tools**: `mid-paint-cpu/tools/wasm-hash` (7), `mid-raster/tools/wasm-hash` (6)
-- **No C FFI today (`0` `extern "C"` exports)**: `mid-ui`, `mid-ui-mxui`, `mid-ui-text`, `mid-arena`
+| File | Source Crate | Exports | Notes |
+|---|---|---:|---|
+| `mid_net.ubl` | `mid-net` | 41 | `ffi.rs` wire codec (12) + `driver_ffi.rs` schema/driver/server/stats (29) |
+| `mid_net_quic.ubl` | `mid-net/transport-quinn-ffi` | 12 | Native QUIC/WebTransport (`lib name: mid_net_quic`); bundles `driver_ffi` so link alone; use `--features ring` if `aws-lc-rs` fails on ARMv7 |
+| `mid_remote.ubl` | `mid-remote` | 5 | JSON-RPC 2.0 session over `MidEcsWorld`; bundles `mid_ecs` C ABI |
+| `mid_editor_ffi.ubl` | `mid-editor-ffi` | 16 | Editor C ABI (`staticlib` only); supports `force-scalar`, `paint-cpu`, `paint-cpu-mdix` |
+
+## Completion Status
+
+- **All non-deferred C FFI crates wrapped**: **513** callable exports across Waves 1–4.
+- **Blocked on `ubel_llvm` `#[repr(C)]` struct-by-value lowering**: **1,263** deferred Wave 2 exports (`mid-math` vector/matrix/SIMD/fixed-point modules, `mid-geom/src/ffi.rs` shape helpers, `mid-common` `CFixedStr*::new`/`from_cstr`).
+- **Excluded internal tools**: `mid-paint-cpu/tools/wasm-hash` (7), `mid-raster/tools/wasm-hash` (6).
+- **No C FFI today (`0` `extern "C"` exports)**: `mid-ui`, `mid-ui-mxui`, `mid-ui-text`, `mid-arena`.
